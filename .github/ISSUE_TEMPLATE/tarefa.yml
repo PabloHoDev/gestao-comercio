@@ -1,0 +1,25 @@
+name: Tarefa ou melhoria
+description: Uma etapa do roadmap, uma melhoria ou uma tarefa técnica
+labels: [tarefa]
+body:
+  - type: textarea
+    id: objetivo
+    attributes:
+      label: Objetivo
+      description: O que muda e por quê.
+    validations:
+      required: true
+  - type: textarea
+    id: criterios
+    attributes:
+      label: Critérios de pronto
+      placeholder: |
+        - [ ] ...
+        - [ ] Testes e CI verdes
+    validations:
+      required: true
+  - type: input
+    id: etapa
+    attributes:
+      label: Etapa do roadmap
+      placeholder: G2
