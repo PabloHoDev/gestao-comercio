@@ -105,6 +105,9 @@ jobs:
   segredos:
     name: Segredos (Gitleaks)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read   # a action lista os commits do PR pela API
     timeout-minutes: 5
 
     steps:
