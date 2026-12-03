@@ -1,5 +1,7 @@
 <?php
 
+use Illuminate\Support\Facades\Route;
+
 it('manda quem não entrou para a tela de entrada', function () {
     $this->get('/')->assertRedirect('/entrar');
 });
@@ -50,4 +52,17 @@ it('é instalável no celular (manifesto com nome e ícones)', function () {
     expect($manifesto['short_name'])->toBe('Ateliê Lume')
         ->and($manifesto['display'])->toBe('standalone')
         ->and($manifesto['icons'])->toHaveCount(2);
+});
+
+it('não expõe a pasta privada por rota: as fotos saem só pelo estoque, com login', function () {
+    expect(Route::has('storage.local'))->toBeFalse()
+        ->and(Route::has('storage.local.upload'))->toBeFalse();
+    $this->get('/storage/pecas/qualquer.webp')->assertNotFound();
+});
+
+it('o deploy para se o .env do servidor não estiver em produção ou estiver com a depuração ligada', function () {
+    $deploy = file_get_contents(base_path('.cpanel.yml'));
+
+    expect($deploy)->toContain("/bin/grep -q '^APP_ENV=production' \$APP/.env")
+        ->and($deploy)->toContain("/bin/grep -q '^APP_DEBUG=false' \$APP/.env");
 });

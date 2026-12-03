@@ -14,6 +14,8 @@
 
     # Sempre com o cadeado (29/11/2026): http:// vira https://. O botão "Force HTTPS Redirect" do cPanel não
     # ligava. A .well-known fica de fora para não atrapalhar a renovação do certificado (AutoSSL).
+    # O X-Forwarded-Proto fica de propósito: se o HTTPS chegar por um proxy da hospedagem, sem ele a regra entra em
+    # laço. Quem forjar o cabeçalho só deixa de ser redirecionado na própria conexão (o HSTS cobre as visitas seguintes).
     RewriteCond %{HTTPS} !=on
     RewriteCond %{HTTP:X-Forwarded-Proto} !https
     RewriteCond %{REQUEST_URI} !^/\.well-known/

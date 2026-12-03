@@ -1,7 +1,9 @@
 <?php
 
+use App\Models\Loja\Produto;
 use App\Services\Loja\Fotos;
 use App\Services\Loja\Notas;
+use App\Services\Loja\Recusa;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -86,3 +88,25 @@ it('lista as peças sem foto para fotografar', function () {
     $this->get('/estoque?ver=sem_foto')->assertOk()->assertSee('BRINCO FOTO 000002')->assertSee('BRINCO FOTO 000003')
         ->assertDontSee('BRINCO FOTO 000001');
 });
+
+/** Só o cabeçalho de um PNG com o tamanho pedido: o getimagesize lê o tamanho daí, sem precisar do GD. */
+function pngDeTamanho(int $largura, int $altura): UploadedFile
+{
+    $ihdr = 'IHDR'.pack('NNCCCCC', $largura, $altura, 8, 2, 0, 0, 0);
+    $png = "\x89PNG\r\n\x1a\n".pack('N', 13).$ihdr.pack('N', crc32($ihdr));
+    $arquivo = tempnam(sys_get_temp_dir(), 'png');
+    file_put_contents($arquivo, $png);
+
+    return new UploadedFile($arquivo, 'grande.png', 'image/png', null, true);
+}
+
+it('recusa foto grande demais para regravar (mais de 6.000 px de lado ou de 24 megapixels)', function (int $largura, int $altura) {
+    $id = pecaParaFoto('000001');
+    $peca = Produto::query()->findOrFail($id);
+
+    expect(fn () => Fotos::salvar($peca, pngDeTamanho($largura, $altura)))->toThrow(Recusa::class, '24 megapixels')
+        ->and(DB::table('produtos')->where('id', $id)->value('foto'))->toBeNull();
+})->with([
+    'lado maior que 6.000' => [6001, 100],
+    '25 megapixels' => [5000, 5000],
+]);

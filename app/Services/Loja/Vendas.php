@@ -182,6 +182,12 @@ final class Vendas
         if ($nome === '') {
             throw new Recusa('Informe o nome da cliente.');
         }
+        // Mesmo formato da ficha da cliente: "(11) 9 9999-9999", ou recusa.
+        $digitado = $whatsapp;
+        $whatsapp = filled($digitado) ? Clientes::whatsNormalizado($digitado) : null;
+        if (filled($digitado) && $whatsapp === null) {
+            throw new Recusa('WhatsApp inválido. Use o DDD e o número, por exemplo (11) 9 9999-9999.');
+        }
         $existente = Cliente::query()->where('nome', $nome)->first(); // collation unicode_ci: ignora acento e maiúscula
         if ($existente) {
             if (filled($whatsapp) && blank($existente->whatsapp)) {

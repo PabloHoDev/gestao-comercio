@@ -33,7 +33,8 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            // Sem as rotas /storage/{path}: os arquivos privados (fotos das peças) saem só pelo EstoqueController, com login.
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],

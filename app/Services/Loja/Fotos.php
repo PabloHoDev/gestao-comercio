@@ -22,6 +22,11 @@ final class Fotos
 
     public const LADO_MAX = 1600;
 
+    /** Maior foto aceita no envio. Regravar no GD usa ~4 bytes por pixel: 24 MP ≈ 96 MB (8000×8000 passava de 250 MB). */
+    public const LADO_ENVIO = 6000;
+
+    public const PIXELS_ENVIO = 24_000_000;
+
     private const TIPOS = [IMAGETYPE_JPEG => 'jpg', IMAGETYPE_PNG => 'png', IMAGETYPE_WEBP => 'webp'];
 
     /** Caminho do arquivo da foto da peça, ou null. */
@@ -58,8 +63,9 @@ final class Fotos
             throw new Recusa('Envie uma foto em JPG, PNG ou WebP.');
         }
         [$largura, $altura] = $info;
-        if ($largura < 80 || $altura < 80 || $largura > 8000 || $altura > 8000) {
-            throw new Recusa('A foto precisa ter entre 80 e 8.000 pixels de lado.');
+        if ($largura < 80 || $altura < 80 || $largura > self::LADO_ENVIO || $altura > self::LADO_ENVIO
+            || $largura * $altura > self::PIXELS_ENVIO) {
+            throw new Recusa('A foto precisa ter entre 80 e 6.000 pixels de lado (até 24 megapixels).');
         }
 
         [$bytes, $extensao] = self::regravar($arquivo->getRealPath()) ?? [file_get_contents($arquivo->getRealPath()), self::TIPOS[$info[2]]];

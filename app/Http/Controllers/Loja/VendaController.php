@@ -36,7 +36,7 @@ class VendaController extends Base
         // Mês, busca e forma definem o conjunto; os chips (situação, sem peça) contam e filtram dentro dele.
         $doPeriodo = Venda::query()->with(['cliente', 'itens.produto', 'campanha'])->whereNull('cancelada_em')
             ->when($mes, fn ($q) => $q->whereRaw("DATE_FORMAT(data_compra, '%Y-%m') = ?", [$mes]))
-            ->when($busca, fn ($q) => $q->whereHas('cliente', fn ($c) => $c->where('nome', 'like', "%{$busca}%")))
+            ->when($busca, fn ($q) => $q->whereHas('cliente', fn ($c) => $c->where('nome', 'like', '%'.addcslashes($busca, '%_\\').'%')))
             ->when($forma, fn ($q) => $q->where('forma', $forma))
             ->orderByDesc('data_compra')->orderByDesc('numero')->get();
         $situacoes = Recebiveis::vendas($doPeriodo->pluck('id')->all());
