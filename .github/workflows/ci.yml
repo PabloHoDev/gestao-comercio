@@ -1,6 +1,7 @@
 # CI da gestão: roda em todo PR e em todo push na main.
 # 1) testes Pest contra MySQL 5.7 configurado igual à hospedagem compartilhada
-# 2) formatação (Pint)  3) build do CSS/JS  4) auditoria de bibliotecas
+# 2) formatação (Pint)  3) build do CSS/JS  4) auditoria de bibliotecas  5) Gitleaks (segredos no histórico)
+# Actions fixadas por SHA (a tag fica no comentário).
 # Depois de um merge na main com tudo verde: monta o pacote de produção na branch "deploy"
 # (vendor/ sem pacotes de dev + CSS/JS compilado), que o cPanel puxa (.cpanel.yml).
 name: CI
@@ -24,7 +25,7 @@ jobs:
     timeout-minutes: 15
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - name: MySQL 5.7 igual ao servidor (sql_mode, charset, sem log binário)
         run: |
@@ -35,14 +36,14 @@ jobs:
             --character-set-server=utf8 --collation-server=utf8_unicode_ci \
             --innodb-default-row-format=dynamic
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.4'
           extensions: intl, sodium, pdo_mysql, mbstring, zip, fileinfo, curl
           coverage: none
           tools: composer
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: '24'
           cache: npm
@@ -101,9 +102,24 @@ jobs:
       - name: Testes (Pest)
         run: vendor/bin/pest
 
+  segredos:
+    name: Segredos (Gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+
+      - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: false
+
   pacote-deploy:
     name: Pacote de produção (branch deploy)
-    needs: verificacoes
+    needs: [verificacoes, segredos]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -111,16 +127,16 @@ jobs:
       contents: write
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.4'
           extensions: intl, sodium, pdo_mysql, mbstring, zip, fileinfo, curl
           coverage: none
           tools: composer
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: '24'
           cache: npm
