@@ -1,0 +1,107 @@
+{
+  "_fonts-C9MNnjVw.css": {
+    "file": "assets/fonts-C9MNnjVw.css",
+    "src": "_fonts-C9MNnjVw.css"
+  },
+  "_instrument-sans-400-normal-D1W7dsQl.woff": {
+    "file": "assets/instrument-sans-400-normal-D1W7dsQl.woff",
+    "src": "_instrument-sans-400-normal-D1W7dsQl.woff"
+  },
+  "_instrument-sans-400-normal-DRC__1Mx.woff2": {
+    "file": "assets/instrument-sans-400-normal-DRC__1Mx.woff2",
+    "src": "_instrument-sans-400-normal-DRC__1Mx.woff2"
+  },
+  "_instrument-sans-500-normal-Dk9ku72i.woff2": {
+    "file": "assets/instrument-sans-500-normal-Dk9ku72i.woff2",
+    "src": "_instrument-sans-500-normal-Dk9ku72i.woff2"
+  },
+  "_instrument-sans-500-normal-Z6ESRlEs.woff": {
+    "file": "assets/instrument-sans-500-normal-Z6ESRlEs.woff",
+    "src": "_instrument-sans-500-normal-Z6ESRlEs.woff"
+  },
+  "_instrument-sans-600-normal-B7fBEWYG.woff2": {
+    "file": "assets/instrument-sans-600-normal-B7fBEWYG.woff2",
+    "src": "_instrument-sans-600-normal-B7fBEWYG.woff2"
+  },
+  "_instrument-sans-600-normal-B9e8oLYv.woff": {
+    "file": "assets/instrument-sans-600-normal-B9e8oLYv.woff",
+    "src": "_instrument-sans-600-normal-B9e8oLYv.woff"
+  },
+  "node_modules/@fontsource/fraunces/files/fraunces-latin-500-italic.woff": {
+    "file": "assets/fraunces-latin-500-italic-Bp1RWfBU.woff",
+    "src": "node_modules/@fontsource/fraunces/files/fraunces-latin-500-italic.woff"
+  },
+  "node_modules/@fontsource/fraunces/files/fraunces-latin-500-italic.woff2": {
+    "file": "assets/fraunces-latin-500-italic-CjxnbVsv.woff2",
+    "src": "node_modules/@fontsource/fraunces/files/fraunces-latin-500-italic.woff2"
+  },
+  "node_modules/@fontsource/fraunces/files/fraunces-latin-500-normal.woff": {
+    "file": "assets/fraunces-latin-500-normal-BTR4KCeb.woff",
+    "src": "node_modules/@fontsource/fraunces/files/fraunces-latin-500-normal.woff"
+  },
+  "node_modules/@fontsource/fraunces/files/fraunces-latin-500-normal.woff2": {
+    "file": "assets/fraunces-latin-500-normal-DnGCNyPD.woff2",
+    "src": "node_modules/@fontsource/fraunces/files/fraunces-latin-500-normal.woff2"
+  },
+  "node_modules/@fontsource/fraunces/files/fraunces-latin-600-normal.woff": {
+    "file": "assets/fraunces-latin-600-normal-DL5QCzvS.woff",
+    "src": "node_modules/@fontsource/fraunces/files/fraunces-latin-600-normal.woff"
+  },
+  "node_modules/@fontsource/fraunces/files/fraunces-latin-600-normal.woff2": {
+    "file": "assets/fraunces-latin-600-normal-BFCDtZfi.woff2",
+    "src": "node_modules/@fontsource/fraunces/files/fraunces-latin-600-normal.woff2"
+  },
+  "node_modules/@fontsource/manrope/files/manrope-latin-400-normal.woff": {
+    "file": "assets/manrope-latin-400-normal-8tf8FM3T.woff",
+    "src": "node_modules/@fontsource/manrope/files/manrope-latin-400-normal.woff"
+  },
+  "node_modules/@fontsource/manrope/files/manrope-latin-400-normal.woff2": {
+    "file": "assets/manrope-latin-400-normal-PaqtzbVb.woff2",
+    "src": "node_modules/@fontsource/manrope/files/manrope-latin-400-normal.woff2"
+  },
+  "node_modules/@fontsource/manrope/files/manrope-latin-500-normal.woff": {
+    "file": "assets/manrope-latin-500-normal-DMZssgOp.woff",
+    "src": "node_modules/@fontsource/manrope/files/manrope-latin-500-normal.woff"
+  },
+  "node_modules/@fontsource/manrope/files/manrope-latin-500-normal.woff2": {
+    "file": "assets/manrope-latin-500-normal-BYYD-dBL.woff2",
+    "src": "node_modules/@fontsource/manrope/files/manrope-latin-500-normal.woff2"
+  },
+  "node_modules/@fontsource/manrope/files/manrope-latin-600-normal.woff": {
+    "file": "assets/manrope-latin-600-normal-BqgrALkZ.woff",
+    "src": "node_modules/@fontsource/manrope/files/manrope-latin-600-normal.woff"
+  },
+  "node_modules/@fontsource/manrope/files/manrope-latin-600-normal.woff2": {
+    "file": "assets/manrope-latin-600-normal-4f0koTD-.woff2",
+    "src": "node_modules/@fontsource/manrope/files/manrope-latin-600-normal.woff2"
+  },
+  "resources/css/app.css": {
+    "file": "assets/app-f6Yu1DKk.css",
+    "name": "app",
+    "names": [
+      "app.css"
+    ],
+    "src": "resources/css/app.css",
+    "isEntry": true,
+    "assets": [
+      "assets/fraunces-latin-500-normal-DnGCNyPD.woff2",
+      "assets/fraunces-latin-500-normal-BTR4KCeb.woff",
+      "assets/fraunces-latin-600-normal-BFCDtZfi.woff2",
+      "assets/fraunces-latin-600-normal-DL5QCzvS.woff",
+      "assets/fraunces-latin-500-italic-CjxnbVsv.woff2",
+      "assets/fraunces-latin-500-italic-Bp1RWfBU.woff",
+      "assets/manrope-latin-400-normal-PaqtzbVb.woff2",
+      "assets/manrope-latin-400-normal-8tf8FM3T.woff",
+      "assets/manrope-latin-500-normal-BYYD-dBL.woff2",
+      "assets/manrope-latin-500-normal-DMZssgOp.woff",
+      "assets/manrope-latin-600-normal-4f0koTD-.woff2",
+      "assets/manrope-latin-600-normal-BqgrALkZ.woff"
+    ]
+  },
+  "resources/js/app.js": {
+    "file": "assets/app-B5tNggFO.js",
+    "name": "app",
+    "src": "resources/js/app.js",
+    "isEntry": true
+  }
+}
