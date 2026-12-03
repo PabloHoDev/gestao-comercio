@@ -6,6 +6,7 @@ use App\Models\Loja\CategoriaCaixa;
 use App\Models\Loja\LancamentoCaixa;
 use App\Models\Loja\Parcela;
 use App\Models\Loja\Recebimento;
+use App\Models\Loja\Venda;
 use App\Support\Dinheiro;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -29,6 +30,10 @@ final class Recebimentos
     {
         try {
             return DB::transaction(function () use ($d) {
+                // Trava a venda (antes da parcela, na mesma ordem de Vendas::mudarVencimentos): duas baixas ao mesmo tempo
+                // em parcelas diferentes da mesma venda não passam juntas do que falta receber.
+                $vendaId = Parcela::query()->whereKey($d['parcela_id'])->value('venda_id') ?? throw new Recusa('Parcela não encontrada.');
+                Venda::query()->whereKey($vendaId)->lockForUpdate()->first();
                 $parcela = Parcela::query()->with('venda')->lockForUpdate()->findOrFail($d['parcela_id']);
                 if ($parcela->venda->cancelada_em) {
                     throw new Recusa('Esta venda foi apagada.');

@@ -104,7 +104,11 @@ final class Notas
 
         try {
             DB::transaction(function () use ($nota, $motivo) {
+                // Trava a nota e as peças dela: uma venda ao mesmo tempo (que trava as mesmas peças) espera o cancelamento,
+                // e o saldo conferido abaixo não muda até o fim.
+                $nota = NotaFiscal::query()->lockForUpdate()->findOrFail($nota->id);
                 $nota->load('itens.produto');
+                Produto::query()->whereIn('id', $nota->itens->pluck('produto_id'))->lockForUpdate()->get();
                 $saldos = Estoque::pecas($nota->itens->pluck('produto_id')->all());
                 foreach ($nota->itens as $item) {
                     if (($saldos[$item->produto_id]->saldo ?? 0) < $item->quantidade) {
