@@ -1,17 +1,7 @@
-<!--
-  README do repositório público da gestão genérica (plano: plano-portfolio.md).
-  Antes de publicar, trocar os marcadores:
-    [NOME DA LOJA]      marca fictícia (P0)
-    [USUARIO/REPO]      caminho do repositório no GitHub (P0)
-    [URL DA DEMO]       endereço da demonstração (P6)
-    docs/prints/*.png   prints do computador e do celular (P4)
-  Seções que dependem de etapas futuras: Demonstração (P2, P3, P6), Prints (P4), links de docs/ (P5).
-  Apagar este comentário ao publicar.
--->
-
 # Gestão para pequeno comércio
 
-[![CI](https://github.com/[USUARIO/REPO]/actions/workflows/ci.yml/badge.svg)](https://github.com/[USUARIO/REPO]/actions/workflows/ci.yml)
+[![CI](https://github.com/PabloHoDev/gestao-comercio/actions/workflows/ci.yml/badge.svg)](https://github.com/PabloHoDev/gestao-comercio/actions/workflows/ci.yml)
+![Status: em construção](https://img.shields.io/badge/status-em%20constru%C3%A7%C3%A3o-orange)
 ![PHP 8.4](https://img.shields.io/badge/PHP-8.4-777BB4)
 ![Laravel 13](https://img.shields.io/badge/Laravel-13-FF2D20)
 ![MySQL 5.7](https://img.shields.io/badge/MySQL-5.7-4479A1)
@@ -22,15 +12,13 @@
 App de gestão para a loja que vende bem, mas controla tudo em planilha e caderninho: vendas, crediário, estoque,
 caixa, fornecedores e metas, num lugar só. Funciona no computador e instala no celular como app.
 
-Esta é a versão genérica, com a marca fictícia **[NOME DA LOJA]** e dados inventados, de um sistema que **roda em
+Esta é a versão genérica, com a marca fictícia **Ateliê Lume** e dados inventados, de um sistema que **roda em
 produção numa loja real** desde novembro de 2026. Lá ele substituiu a planilha: a dona lança as vendas e os
 recebimentos pelo celular, no balcão.
 
-**▶ Demonstração:** [URL DA DEMO] · botão "Entrar na demonstração" · dados fictícios, recriados toda noite
-
-| Computador | Celular |
-|---|---|
-| ![Visão geral no computador](docs/prints/visao-geral-computador.png) | ![Visão geral no celular](docs/prints/visao-geral-celular.png) |
+> 🚧 **Em construção.** O app e as regras de negócio já estão aqui, com testes e CI. Ainda faltam os dados de
+> demonstração, o modo demonstração no ar, os prints e a documentação detalhada. O andamento de cada etapa está
+> no [roadmap](docs/ROADMAP.md).
 
 ## O que o app faz
 
@@ -50,7 +38,7 @@ recebimentos pelo celular, no balcão.
 
 O app tinha três requisitos: rodar numa hospedagem compartilhada barata, **não perder dinheiro de ninguém por
 erro de cálculo** e **não perder histórico**. Esses requisitos explicam as decisões abaixo.
-O detalhe de cada uma está em [`docs/adr/`](docs/adr/).
+Cada uma vai ganhar um ADR em `docs/adr/` (etapa G5).
 
 - **Nada é apagado.** Um trigger no banco bloqueia `DELETE` nas tabelas de negócio. "Apagar" uma venda ou um
   recebimento gera um estorno com motivo, e a auditoria é gravada pelo próprio banco, sem depender do código PHP.
@@ -76,7 +64,7 @@ O detalhe de cada uma está em [`docs/adr/`](docs/adr/).
 - Campos sensíveis (papel do usuário, ativo) nunca vêm de formulário; Blade sempre escapando a saída.
 - **LGPD:** dado de cliente fica só no banco, nunca em log ou no detalhe da auditoria.
 
-Mais em [`docs/seguranca.md`](docs/seguranca.md).
+Como relatar uma falha: [`SECURITY.md`](SECURITY.md).
 
 ## Stack
 
@@ -86,7 +74,7 @@ Mais em [`docs/seguranca.md`](docs/seguranca.md).
 | Banco | MySQL 5.7 (InnoDB, `utf8mb4`), triggers criados por migration |
 | Front | Blade, Tailwind CSS 4, Alpine.js (versão CSP), Vite |
 | Testes | Pest, com banco de testes próprio |
-| Qualidade | GitHub Actions: testes no MySQL 5.7, Pint, build, auditoria de dependências |
+| Qualidade | GitHub Actions: testes no MySQL 5.7, Pint, build, auditoria de dependências, Gitleaks |
 | Hospedagem | Hospedagem compartilhada com cPanel, sem Node e sem SSH em produção |
 
 ## Rodar na sua máquina
@@ -97,21 +85,34 @@ Pré-requisitos: PHP 8.4, Composer, Node 24 e MySQL 5.7. Sem o MySQL instalado, 
 docker run -d --name mysql57 -p 3306:3306 -e MYSQL_ROOT_PASSWORD=root mysql:5.7.44
 ```
 
+Crie o banco e os dois usuários (troque as senhas e repita para `gestao_testes`, o banco dos testes):
+
+```sql
+CREATE DATABASE gestao CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'gestao_migra'@'%' IDENTIFIED BY 'senha-do-migra';
+GRANT ALL PRIVILEGES ON gestao.* TO 'gestao_migra'@'%';
+CREATE USER 'gestao_app'@'%' IDENTIFIED BY 'senha-do-app';
+GRANT SELECT, INSERT, UPDATE, DELETE, EXECUTE ON gestao.* TO 'gestao_app'@'%';
+```
+
 ```bash
 composer install
 npm install && npm run build
-cp .env.example .env && php artisan key:generate
-# criar os bancos e os dois usuários (ver docs/deploy.md), depois:
+cp .env.example .env && php artisan key:generate   # preencher DB_PASSWORD e DB_MIGRA_PASSWORD
 php artisan migrate --database=migra
-php artisan demo:recriar           # dados fictícios para explorar
+php artisan loja:criar-usuario voce@example.com "Seu Nome" admin   # mostra a senha temporária
 php artisan serve                  # http://127.0.0.1:8000
 ```
+
+Os dados de demonstração (`php artisan demo:recriar`) chegam na etapa G2.
 
 ## Testes
 
 ```bash
-vendor/bin/pest            # testes (banco de testes separado)
-vendor/bin/pint --test     # formatação, como na CI
+cp .env.example .env.testing       # APP_ENV=testing, DB_DATABASE=gestao_testes e as senhas
+php artisan key:generate --env=testing
+vendor/bin/pest                    # testes (banco de testes separado)
+vendor/bin/pint --test             # formatação, como na CI
 ```
 
 Os testes cobrem as regras de negócio (preços, parcelas, taxas, saldos de estoque e caixa), as telas, o login e
@@ -128,27 +129,27 @@ app/
 database/migrations/   tabelas e triggers
 resources/views/       telas (Blade) e componentes
 tests/Feature/         banco, login e telas
-docs/                  regras de negócio, modelo de dados, ADRs, segurança, deploy
+docs/                  roadmap (e, na G5, regras de negócio, modelo de dados e ADRs)
 ```
 
 ## Documentação
 
 | Documento | Conteúdo |
 |---|---|
-| [Regras de negócio](docs/regras-de-negocio.md) | Crediário, cartão com acréscimo, estoque, caixa, campanhas, metas |
-| [Modelo de dados](docs/modelo-de-dados.md) | Tabelas, relações e diagrama |
-| [Decisões (ADRs)](docs/adr/) | Por que cada escolha técnica foi feita |
-| [Segurança](docs/seguranca.md) | Login, CSP, LGPD |
-| [Deploy](docs/deploy.md) | Hospedagem compartilhada com cPanel, sem SSH |
+| [Roadmap](docs/ROADMAP.md) | Etapas, o que já foi feito e as decisões tomadas |
+| [Como contribuir](CONTRIBUTING.md) | Branches, commits, PR e checagens locais |
+| [Segurança](SECURITY.md) | Como relatar uma vulnerabilidade |
+
+Na etapa G5 entram as regras de negócio, o modelo de dados com diagrama, os ADRs e o passo a passo do deploy.
 
 ## Como foi feito
 
-Desenvolvido em etapas curtas, cada uma numa branch própria com Pull Request e CI verde antes do merge. Toda
-regra de negócio nova é anotada em `docs/regras-de-negocio.md` no mesmo PR que a implementa. O projeto teve apoio
+Desenvolvido em etapas curtas, cada uma numa branch própria com Pull Request e CI verde antes do merge. O
+roadmap é atualizado no mesmo PR que fecha cada etapa. O projeto teve apoio
 de IA (Claude Code); as regras do repositório para quem programa, gente ou IA, estão no `CLAUDE.md`.
 
 Faz parte do portfólio da [CrowStack](https://crowstack.com.br). A vitrine online que se conecta a esta gestão
-está em [`vitrine-loja`](https://github.com/[USUARIO]/vitrine-loja).
+está em [`vitrine-loja`](https://github.com/PabloHoDev/vitrine-loja).
 
 ## Licença
 

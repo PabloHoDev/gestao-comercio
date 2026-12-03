@@ -1,11 +1,11 @@
 # Roadmap: gestao-comercio
 
-Atualizado em 01/12/2026.
+Atualizado em 03/12/2026.
 
 ## Onde estamos
 
-Etapa **G1 · Base limpa** em revisão (PR aberto). O app roda com a marca fictícia Ateliê Lume, dados iniciais de
-exemplo e a CI; a suíte passa inteira num MySQL 5.7 igual ao da CI. Próximo passo: merge da G1 e início da G2.
+G1 concluída. Ajuste **A1 · Abertura pública** em revisão: o repositório abre como projeto em construção, com
+histórico novo (sem o plano interno), README final, documentos padrão e Gitleaks na CI. Próximo passo: G2.
 
 ## Etapas
 
@@ -13,11 +13,12 @@ Cada etapa é uma branch `etapa/…`, com PR, CI verde e merge feito pelo dono d
 
 | # | Etapa | Status |
 |---|---|---|
-| G1 | Base limpa: código sem dados reais, marca fictícia, papéis genéricos, dados iniciais de exemplo, CI e licença | 🔄 em revisão |
+| G1 | Base limpa: código sem dados reais, marca fictícia, papéis genéricos, dados iniciais de exemplo, CI e licença | ✅ |
+| A1 | Abertura pública: varredura, histórico novo, README "em construção", CONTRIBUTING, SECURITY, templates, Gitleaks e actions por SHA | 🔄 em revisão |
 | G2 | Dados de demonstração: seeders (clientes, peças, 6 meses de vendas, crediário com atraso, caixa, metas, campanha) e `demo:recriar` | ⏳ |
 | G3 | Modo demonstração: "Entrar na demonstração", faixa de dados fictícios, limites, cron noturno | ⏳ |
 | G4 | Qualidade: testes de ponta a ponta (nova venda, dar baixa), acessibilidade, 360 px, prints | ⏳ |
-| G5 | Documentação (README, regras de negócio, modelo de dados, ADRs, segurança, deploy), varredura de segredos no histórico e repositório público | ⏳ |
+| G5 | Documentação (README com prints, regras de negócio, modelo de dados, ADRs, deploy) e nova varredura antes da v1.0.0 | ⏳ |
 | G6 | Demonstração no ar (subdomínio, banco, cron) ⚠️ ação em produção | ⏳ |
 | G7 | Integração com a [`vitrine-loja`](https://github.com/PabloHoDev/vitrine-loja): catálogo público em JSON (sem custo nem margem) lido no build da vitrine | ⏳ |
 
@@ -42,6 +43,17 @@ Cada etapa é uma branch `etapa/…`, com PR, CI verde e merge feito pelo dono d
 - [x] Suíte verde localmente (214 testes, 1 pulado de propósito), Pint e build
 - [x] Licença MIT, `CLAUDE.md` e este roadmap
 
+### A1 · Abertura pública
+
+- [x] Varredura do histórico inteiro (todas as branches): Gitleaks e busca pelos identificadores da loja de origem
+      (nome, contatos, documentos, cidade, campanha, maquininha, prefixo). Código limpo; o vazamento estava só no
+      plano interno, presente em todos os commits e no PR da G1
+- [x] Plano interno fora do repositório; repositório recriado com histórico novo (o anterior fica privado, como
+      arquivo)
+- [x] `README.md` final com selo "em construção", sem marcadores nem links para documentos que ainda não existem
+- [x] `CONTRIBUTING.md`, `SECURITY.md`, template de PR e de issue
+- [x] CI: job do Gitleaks e actions fixadas por SHA
+
 ## Determinado
 
 | Decisão | Data |
@@ -52,7 +64,9 @@ Cada etapa é uma branch `etapa/…`, com PR, CI verde e merge feito pelo dono d
 | Fuso de exibição `America/Sao_Paulo` (UTC−3, como a origem); banco continua em UTC | 01/12/2026 |
 | Fontes Fraunces e Manrope (`@fontsource`), no lugar das da marca de origem | 01/12/2026 |
 | Licença MIT | 30/11/2026 |
-| Repositório privado até a varredura da G5 | 01/12/2026 |
+| Repositório público desde já, como projeto em construção, depois da varredura da A1 | 03/12/2026 |
+| Histórico recriado do zero: o plano interno estava em todos os commits e no PR da G1 | 03/12/2026 |
+| README mantém "roda em produção numa loja real", sem nome da loja (com o ok da dona) | 03/12/2026 |
 
 ## A determinar
 
@@ -69,7 +83,9 @@ Cada etapa é uma branch `etapa/…`, com PR, CI verde e merge feito pelo dono d
 
 - **As versões vão se distanciar.** Correções no app de origem não chegam sozinhas aqui. Regra: esta versão é uma
   "foto"; melhorias passam à mão, só quando valerem para o portfólio, sempre sem dados reais.
-- **Comentários com datas.** Os comentários guardam datas de decisões (novembro de 2026). Não são dados da loja, mas
-  a G5 revisa o texto antes de abrir o repositório.
+- **Comentários com datas.** Os comentários guardam datas de decisões (outubro e novembro de 2026), anteriores ao
+  repositório. Não são dados da loja; a G5 revisa o texto.
+- **Repositório público em construção.** Todo PR passa pelo Gitleaks e pela regra de conteúdo (nada de dado real).
+  Uma nova varredura completa fecha a G5.
 - **Servidor compartilhado (G6).** A demo divide a hospedagem com outros apps; o limite de requisições da G3
   protege todos.
