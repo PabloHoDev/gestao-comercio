@@ -1,0 +1,34 @@
+# Deploy da gestão pelo Git™ Version Control do cPanel (hospedagem compartilhada, sem SSH).
+# O cPanel faz checkout da branch "deploy" (montada pelo CI, com vendor/ e CSS/JS prontos)
+# e roda as tarefas abaixo dentro do clone, como o usuário da conta.
+#
+# public/.htaccess traz o bloco do MultiPHP (PHP 8.4, LiteSpeed) — o deploy o reescreve igual.
+#
+# Regras deste arquivo:
+# - cada tarefa é uma linha de texto YAML: nada de ": " (dois-pontos + espaço) sem aspas (o CI confere);
+# - sem $APP/.env (pasta do subdomínio, definida na 1ª tarefa) o deploy para antes de copiar qualquer coisa;
+# - .env, storage/, .well-known (certificado HTTPS) e .user.ini/php.ini do servidor nunca são tocados; APP_KEY é gerada aqui se estiver vazia;
+# - se uma tarefa falhar, o app fica em manutenção (503) até o próximo deploy dar certo;
+# - permissões forçadas (pastas 755, arquivos 644): o rsync -a copiaria as do clone do cPanel, e uma
+#   pasta fechada para o servidor web dá 403 (visto em 13/10/2026). O .env fica 600 (não é tocado);
+# - histórico de cada deploy em ~/deploy-historico.txt;
+# - rsync com --checksum: compara o conteúdo, não tamanho + hora (17/11/2026: um manifest.json pulado deixou o site sem CSS);
+# - PHP com display_errors=stderr: erro fatal (ex.: memória) vai para o histórico em vez de sumir
+#   (em 14/10/2026 um deploy parou em manutenção sem nenhuma mensagem).
+---
+deployment:
+  tasks:
+    - export APP=$HOME/demo-gestao.crowstack.com.br
+    - export PHP="/usr/local/bin/ea-php84 -d display_errors=stderr"
+    - export LOG=$HOME/deploy-historico.txt
+    - /bin/echo "$(/bin/date '+%F %T') inicio $(/usr/bin/git rev-parse --short HEAD)" >> $LOG
+    - /bin/mkdir -p $APP
+    - /usr/bin/test -f $APP/.env
+    - /usr/bin/test -f $APP/artisan && $PHP $APP/artisan down --retry=15 >> $LOG 2>&1 || /bin/true
+    - /usr/bin/rsync -a --checksum --chmod=D755,F644 --delete --exclude=/.git --exclude=/.env --exclude=/storage/ --exclude=.well-known --exclude=.user.ini --exclude=php.ini ./ $APP/ >> $LOG 2>&1
+    - /usr/bin/rsync -a --chmod=D755,F644 --ignore-existing ./storage/ $APP/storage/ >> $LOG 2>&1
+    - /bin/grep -q '^APP_KEY=base64' $APP/.env || $PHP $APP/artisan key:generate --force >> $LOG 2>&1
+    - $PHP $APP/artisan migrate --database=migra --force >> $LOG 2>&1
+    - $PHP $APP/artisan optimize >> $LOG 2>&1
+    - $PHP $APP/artisan up >> $LOG 2>&1
+    - /bin/echo "$(/bin/date '+%F %T') fim ok" >> $LOG

@@ -1,0 +1,155 @@
+<!--
+  README do repositório público da gestão genérica (plano: plano-portfolio.md).
+  Antes de publicar, trocar os marcadores:
+    [NOME DA LOJA]      marca fictícia (P0)
+    [USUARIO/REPO]      caminho do repositório no GitHub (P0)
+    [URL DA DEMO]       endereço da demonstração (P6)
+    docs/prints/*.png   prints do computador e do celular (P4)
+  Seções que dependem de etapas futuras: Demonstração (P2, P3, P6), Prints (P4), links de docs/ (P5).
+  Apagar este comentário ao publicar.
+-->
+
+# Gestão para pequeno comércio
+
+[![CI](https://github.com/[USUARIO/REPO]/actions/workflows/ci.yml/badge.svg)](https://github.com/[USUARIO/REPO]/actions/workflows/ci.yml)
+![PHP 8.4](https://img.shields.io/badge/PHP-8.4-777BB4)
+![Laravel 13](https://img.shields.io/badge/Laravel-13-FF2D20)
+![MySQL 5.7](https://img.shields.io/badge/MySQL-5.7-4479A1)
+
+> *Small-business management app (sales, store credit, inventory, cash flow and goals), built with Laravel and
+> MySQL, installable as a PWA. Documentation in Portuguese.*
+
+App de gestão para a loja que vende bem, mas controla tudo em planilha e caderninho: vendas, crediário, estoque,
+caixa, fornecedores e metas, num lugar só. Funciona no computador e instala no celular como app.
+
+Esta é a versão genérica, com a marca fictícia **[NOME DA LOJA]** e dados inventados, de um sistema que **roda em
+produção numa loja real** desde novembro de 2026. Lá ele substituiu a planilha: a dona lança as vendas e os
+recebimentos pelo celular, no balcão.
+
+**▶ Demonstração:** [URL DA DEMO] · botão "Entrar na demonstração" · dados fictícios, recriados toda noite
+
+| Computador | Celular |
+|---|---|
+| ![Visão geral no computador](docs/prints/visao-geral-computador.png) | ![Visão geral no celular](docs/prints/visao-geral-celular.png) |
+
+## O que o app faz
+
+| Módulo | O que resolve |
+|---|---|
+| **Visão geral** | O mês num relance: vendido, recebido, em atraso, previsão dos próximos meses e saldo das contas |
+| **Vendas** | Venda com várias peças, à vista, no cartão ou no crediário; ficha da venda com o resumo pronto para enviar à cliente |
+| **Receber** | Parcelas do crediário, atrasadas primeiro, com o prazo em dias; dar baixa desconta a taxa da maquininha |
+| **Clientes** | Histórico de compras e pagamentos de cada cliente, com o que ela ainda deve |
+| **Estoque** | Saldo por peça, preço normal, preço no cartão e preço de campanha, foto da peça, peças paradas; entrada por nota do fornecedor e ajustes com motivo |
+| **Caixa** | Saldo por conta, despesas, aportes, retiradas, transferências e contas a pagar |
+| **Fornecedores e maquininhas** | Cadastro dos fornecedores; taxas de cada maquininha por forma e número de parcelas |
+| **Metas** | Meta do mês, definida à mão ou calculada a partir do histórico, com o quanto falta |
+| **Busca** | Uma busca só para peças, clientes e vendas |
+
+## Decisões técnicas
+
+O app tinha três requisitos: rodar numa hospedagem compartilhada barata, **não perder dinheiro de ninguém por
+erro de cálculo** e **não perder histórico**. Esses requisitos explicam as decisões abaixo.
+O detalhe de cada uma está em [`docs/adr/`](docs/adr/).
+
+- **Nada é apagado.** Um trigger no banco bloqueia `DELETE` nas tabelas de negócio. "Apagar" uma venda ou um
+  recebimento gera um estorno com motivo, e a auditoria é gravada pelo próprio banco, sem depender do código PHP.
+- **Dois usuários de banco.** As migrations rodam com um usuário que pode alterar a estrutura. O app usa outro,
+  sem `DROP` nem `ALTER`: mesmo uma falha no código não derruba uma tabela.
+- **Dinheiro sem arredondamento errado.** Valores em `DECIMAL(12,2)` no banco e cálculos em centavos nos serviços
+  PHP. Parcelas, taxas da maquininha e acréscimo do cartão têm testes próprios.
+- **MySQL 5.7, sem CTE nem funções de janela.** É o que a hospedagem oferece. As regras ficam em serviços PHP
+  testados (`app/Services/Loja`), e a CI roda os testes num MySQL 5.7 configurado igual ao servidor.
+- **Datas em UTC e IDs públicos em UUID.** Nenhum ID sequencial aparece na URL.
+- **Deploy sem SSH.** Depois de um merge com tudo verde, a CI monta um pacote de produção numa branch `deploy`
+  (dependências sem pacotes de desenvolvimento e CSS/JS compilado), e o cPanel puxa esse pacote pelo
+  `.cpanel.yml`.
+- **Um app só para computador e celular.** Em vez de dois projetos, o mesmo app é responsivo e instalável (PWA).
+  Uma base de código, um conjunto de testes, um deploy.
+
+## Segurança
+
+- **Sem cadastro aberto.** Entrar com o Google (só e-mails cadastrados e ativos) ou com e-mail e senha, com limite
+  de tentativas (5 por minuto, 20 por hora) e mensagem de erro única.
+- Senha temporária obriga a troca no primeiro acesso; trocar a senha encerra as sessões dos outros aparelhos.
+- **CSP rígida:** nenhum script ou recurso de outro site; Alpine.js na versão CSP, sem JavaScript inline.
+- Campos sensíveis (papel do usuário, ativo) nunca vêm de formulário; Blade sempre escapando a saída.
+- **LGPD:** dado de cliente fica só no banco, nunca em log ou no detalhe da auditoria.
+
+Mais em [`docs/seguranca.md`](docs/seguranca.md).
+
+## Stack
+
+| Camada | Tecnologia |
+|---|---|
+| Backend | PHP 8.4, Laravel 13, Socialite (login com Google) |
+| Banco | MySQL 5.7 (InnoDB, `utf8mb4`), triggers criados por migration |
+| Front | Blade, Tailwind CSS 4, Alpine.js (versão CSP), Vite |
+| Testes | Pest, com banco de testes próprio |
+| Qualidade | GitHub Actions: testes no MySQL 5.7, Pint, build, auditoria de dependências |
+| Hospedagem | Hospedagem compartilhada com cPanel, sem Node e sem SSH em produção |
+
+## Rodar na sua máquina
+
+Pré-requisitos: PHP 8.4, Composer, Node 24 e MySQL 5.7. Sem o MySQL instalado, dá para subir um com Docker:
+
+```bash
+docker run -d --name mysql57 -p 3306:3306 -e MYSQL_ROOT_PASSWORD=root mysql:5.7.44
+```
+
+```bash
+composer install
+npm install && npm run build
+cp .env.example .env && php artisan key:generate
+# criar os bancos e os dois usuários (ver docs/deploy.md), depois:
+php artisan migrate --database=migra
+php artisan demo:recriar           # dados fictícios para explorar
+php artisan serve                  # http://127.0.0.1:8000
+```
+
+## Testes
+
+```bash
+vendor/bin/pest            # testes (banco de testes separado)
+vendor/bin/pint --test     # formatação, como na CI
+```
+
+Os testes cobrem as regras de negócio (preços, parcelas, taxas, saldos de estoque e caixa), as telas, o login e
+as **guardas do banco**: conferem que toda tabela é InnoDB e `utf8mb4`, que tem chave primária e nenhum
+`TIMESTAMP`, e que o `DELETE` é recusado.
+
+## Estrutura
+
+```text
+app/
+  Services/Loja/       regras de negócio (preços, vendas, recebimentos, estoque, caixa, metas)
+  Http/Controllers/    telas da loja e login
+  Http/Middleware/     cabeçalhos de segurança (CSP)
+database/migrations/   tabelas e triggers
+resources/views/       telas (Blade) e componentes
+tests/Feature/         banco, login e telas
+docs/                  regras de negócio, modelo de dados, ADRs, segurança, deploy
+```
+
+## Documentação
+
+| Documento | Conteúdo |
+|---|---|
+| [Regras de negócio](docs/regras-de-negocio.md) | Crediário, cartão com acréscimo, estoque, caixa, campanhas, metas |
+| [Modelo de dados](docs/modelo-de-dados.md) | Tabelas, relações e diagrama |
+| [Decisões (ADRs)](docs/adr/) | Por que cada escolha técnica foi feita |
+| [Segurança](docs/seguranca.md) | Login, CSP, LGPD |
+| [Deploy](docs/deploy.md) | Hospedagem compartilhada com cPanel, sem SSH |
+
+## Como foi feito
+
+Desenvolvido em etapas curtas, cada uma numa branch própria com Pull Request e CI verde antes do merge. Toda
+regra de negócio nova é anotada em `docs/regras-de-negocio.md` no mesmo PR que a implementa. O projeto teve apoio
+de IA (Claude Code); as regras do repositório para quem programa, gente ou IA, estão no `CLAUDE.md`.
+
+Faz parte do portfólio da [CrowStack](https://crowstack.com.br). A vitrine online que se conecta a esta gestão
+está em [`vitrine-loja`](https://github.com/[USUARIO]/vitrine-loja).
+
+## Licença
+
+[MIT](LICENSE)

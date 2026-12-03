@@ -1,0 +1,162 @@
+# CI da gestão: roda em todo PR e em todo push na main.
+# 1) testes Pest contra MySQL 5.7 configurado igual à hospedagem compartilhada
+# 2) formatação (Pint)  3) build do CSS/JS  4) auditoria de bibliotecas
+# Depois de um merge na main com tudo verde: monta o pacote de produção na branch "deploy"
+# (vendor/ sem pacotes de dev + CSS/JS compilado), que o cPanel puxa (.cpanel.yml).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verificacoes:
+    name: Testes, formatação, build e auditoria
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: MySQL 5.7 igual ao servidor (sql_mode, charset, sem log binário)
+        run: |
+          docker run -d --name mysql57 -p 3306:3306 \
+            -e MYSQL_ROOT_PASSWORD=root \
+            mysql:5.7.44 \
+            --sql-mode=NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION \
+            --character-set-server=utf8 --collation-server=utf8_unicode_ci \
+            --innodb-default-row-format=dynamic
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: intl, sodium, pdo_mysql, mbstring, zip, fileinfo, curl
+          coverage: none
+          tools: composer
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Deploy do cPanel (.cpanel.yml é YAML válido, tarefas são texto)
+        run: |
+          ruby -ryaml -e '
+            t = YAML.load_file(".cpanel.yml").dig("deployment", "tasks")
+            abort "tasks ausente" unless t.is_a?(Array) && !t.empty?
+            t.each { |x| abort "tarefa não é texto: #{x.inspect}" unless x.is_a?(String) }
+            puts "#{t.size} tarefas ok"'
+
+      - name: Composer (validar e instalar)
+        run: |
+          composer validate --strict
+          composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Formatação (Pint)
+        run: vendor/bin/pint --test
+
+      - name: Build do CSS/JS
+        run: |
+          npm ci --no-fund
+          npm run build
+
+      - name: Auditoria de bibliotecas
+        run: |
+          composer audit
+          npm audit --audit-level=high
+
+      - name: Esperar o MySQL e criar banco e os dois usuários (app sem DDL, migra com tudo)
+        run: |
+          for i in $(seq 1 60); do
+            mysqladmin ping -h127.0.0.1 -P3306 -uroot -proot --silent && break
+            sleep 2
+          done
+          mysql -h127.0.0.1 -uroot -proot -e "
+            CREATE DATABASE gestao_testes CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+            CREATE USER 'gestao_migra'@'%' IDENTIFIED BY 'ci';
+            GRANT ALL PRIVILEGES ON gestao_testes.* TO 'gestao_migra'@'%';
+            CREATE USER 'gestao_app'@'%' IDENTIFIED BY 'ci';
+            GRANT SELECT, INSERT, UPDATE, DELETE, EXECUTE ON gestao_testes.* TO 'gestao_app'@'%';"
+          mysql -h127.0.0.1 -uroot -proot -N -e "SELECT @@version, @@sql_mode, @@log_bin"
+
+      - name: Ambiente de testes
+        run: |
+          cp .env.example .env.testing
+          sed -i \
+            -e 's/^APP_ENV=.*/APP_ENV=testing/' \
+            -e 's/^DB_DATABASE=.*/DB_DATABASE=gestao_testes/' \
+            -e 's/^DB_PASSWORD=.*/DB_PASSWORD=ci/' \
+            -e 's/^DB_MIGRA_PASSWORD=.*/DB_MIGRA_PASSWORD=ci/' \
+            .env.testing
+          php artisan key:generate --env=testing --no-interaction
+
+      - name: Testes (Pest)
+        run: vendor/bin/pest
+
+  pacote-deploy:
+    name: Pacote de produção (branch deploy)
+    needs: verificacoes
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: intl, sodium, pdo_mysql, mbstring, zip, fileinfo, curl
+          coverage: none
+          tools: composer
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Bibliotecas de produção (sem pacotes de dev)
+        run: composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist --no-progress
+
+      - name: Build do CSS/JS
+        run: |
+          npm ci --no-fund
+          npm run build
+
+      - name: Gravar o pacote na branch deploy
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin deploy > /dev/null; then
+            git fetch --depth=1 origin deploy
+            git worktree add -B deploy ../pacote FETCH_HEAD
+          else
+            git worktree add --orphan -b deploy ../pacote
+          fi
+          # Só o que o servidor precisa; nada de testes, docs, segredos ou caches gerados aqui.
+          # --checksum: compara o conteúdo, não tamanho + hora. Em 17/11/2026 o manifest.json novo tinha o mesmo
+          # tamanho e a mesma hora do antigo, foi pulado, e o site ficou sem CSS (404 nos arquivos do build).
+          rsync -a --checksum --delete             --exclude=/.git --exclude=/node_modules/ --exclude=/tests/ --exclude=/docs/             --exclude=/.github/ --exclude=/.vscode/ --exclude='/.env*' --exclude=/phpunit.xml             --exclude=/CLAUDE.md --exclude=/site/ --exclude=/scripts/ --exclude='/bootstrap/cache/*.php'             ./ ../pacote/
+          cd ../pacote
+          # Guarda: todo arquivo citado no manifesto do Vite precisa estar no pacote (senão a página sai sem CSS/JS).
+          php -r '$m = json_decode(file_get_contents("public/build/manifest.json"), true); $faltam = [];
+            foreach ($m as $e) { foreach (array_merge([$e["file"]], $e["css"] ?? []) as $f) { if (! is_file("public/build/$f")) { $faltam[] = $f; } } }
+            if ($faltam) { fwrite(STDERR, "Faltam no pacote: ".implode(", ", array_unique($faltam)).PHP_EOL); exit(1); } echo "Manifesto ok".PHP_EOL;'
+          git add -A -f
+          if git diff --cached --quiet; then
+            echo "Pacote sem mudanças."
+            exit 0
+          fi
+          git commit -q -m "deploy: main ${GITHUB_SHA::7}"
+          git push origin deploy
+          echo "Branch deploy atualizada com main ${GITHUB_SHA::7}."

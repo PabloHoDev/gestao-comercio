@@ -1,0 +1,154 @@
+<?php
+
+namespace App\Services\Loja;
+
+use App\Models\Loja\AjusteEstoque;
+use App\Models\Loja\CategoriaCaixa;
+use App\Models\Loja\Fornecedor;
+use App\Models\Loja\LancamentoCaixa;
+use App\Models\Loja\NotaFiscal;
+use App\Models\Loja\NotaItem;
+use App\Models\Loja\Produto;
+use App\Support\Dinheiro;
+use Illuminate\Support\Facades\DB;
+use Throwable;
+
+/**
+ * Entrada de mercadoria e correções do estoque:
+ * - nota fiscal com as peças (código novo = peça nova; código que já existe = mais unidades da mesma peça);
+ * - paga pela loja: a saída "📦 Compra de mercadoria (NF)" entra no caixa junto; paga pelo dono: investimento dele;
+ * - "Apagar" a nota = cancelar com motivo (sai do estoque e do caixa), desde que nenhuma peça dela já tenha saído;
+ * - ajuste: vendida sem registro, devolução, perda ou brinde (nunca mexer na quantidade da nota).
+ */
+final class Notas
+{
+    public const TIPOS = ['brincos' => 'Brincos', 'colares' => 'Colares', 'pulseiras' => 'Pulseiras e braceletes',
+        'conjuntos' => 'Conjuntos', 'aneis' => 'Anéis', 'pingentes' => 'Pingentes', 'tornozeleiras' => 'Tornozeleiras',
+        'correntes' => 'Correntes', 'piercings' => 'Piercings', 'bolsas' => 'Bolsas', 'outros' => 'Outros'];
+
+    public const MOTIVOS_AJUSTE = ['vendida_sem_registro' => 'Vendida sem registro', 'devolucao' => 'Devolução ao fornecedor',
+        'perda' => 'Perda ou defeito', 'brinde' => 'Brinde'];
+
+    /**
+     * @param  array{fornecedor: string, numero: string, emissao: string, valor: int, paga_por: string,
+     *     forma_pagamento?: ?string, conta_id?: ?string, observacao?: ?string,
+     *     itens: list<array{codigo: string, descricao?: ?string, tipo?: ?string, quantidade: int, custo: int, desconto?: int, preco_pix?: ?int}>}  $d
+     */
+    public static function lancar(array $d): NotaFiscal
+    {
+        try {
+            return DB::transaction(function () use ($d) {
+                $itens = array_values(array_filter($d['itens'] ?? [], fn ($i) => filled($i['codigo'] ?? null)));
+                if ($itens === []) {
+                    throw new Recusa('Coloque pelo menos uma peça na nota.');
+                }
+                $nomeFornecedor = preg_replace('/\s+/', ' ', trim($d['fornecedor']));
+                $fornecedor = Fornecedor::query()->where('nome', $nomeFornecedor)->first()
+                    ?? Fornecedor::create(['nome' => $nomeFornecedor, 'tipo' => 'pecas']);
+
+                if (NotaFiscal::query()->where('fornecedor_id', $fornecedor->id)->where('numero', trim($d['numero']))->whereNull('cancelada_em')->exists()) {
+                    throw new Recusa("A nota {$d['numero']} deste fornecedor já foi lançada.");
+                }
+
+                $nota = NotaFiscal::create([
+                    'numero' => trim($d['numero']), 'fornecedor_id' => $fornecedor->id, 'emissao' => $d['emissao'],
+                    'valor' => Dinheiro::decimal((int) $d['valor']), 'forma_pagamento' => $d['forma_pagamento'] ?? null,
+                    'paga_por' => $d['paga_por'], 'observacao' => $d['observacao'] ?? null,
+                ]);
+
+                $vistos = [];
+                foreach ($itens as $i) {
+                    $codigo = trim($i['codigo']);
+                    if (isset($vistos[$codigo])) {
+                        throw new Recusa("O código {$codigo} aparece duas vezes na nota: some as quantidades numa linha só.");
+                    }
+                    $vistos[$codigo] = true;
+
+                    $produto = Produto::query()->where('codigo', $codigo)->first();
+                    if (! $produto) {
+                        if (blank($i['descricao'] ?? null) || ! isset(self::TIPOS[$i['tipo'] ?? ''])) {
+                            throw new Recusa("Peça nova {$codigo}: informe a descrição e o tipo.");
+                        }
+                        $produto = Produto::create(['codigo' => $codigo, 'descricao' => trim($i['descricao']), 'tipo' => $i['tipo'],
+                            'preco_pix_manual' => isset($i['preco_pix']) ? Dinheiro::decimal((int) $i['preco_pix']) : null]);
+                    }
+                    NotaItem::create([
+                        'nota_fiscal_id' => $nota->id, 'produto_id' => $produto->id, 'quantidade' => max(1, (int) $i['quantidade']),
+                        'custo_unitario' => Dinheiro::decimal((int) $i['custo']), 'desconto' => Dinheiro::decimal((int) ($i['desconto'] ?? 0)),
+                    ]);
+                }
+
+                if ($d['paga_por'] === 'loja') {
+                    LancamentoCaixa::create([
+                        'data' => $d['emissao'], 'descricao' => "Nota {$nota->numero} · {$fornecedor->nome}",
+                        'categoria_id' => CategoriaCaixa::query()->where('nome', 'like', '%Compra de mercadoria%')->value('id'),
+                        'valor' => Dinheiro::decimal((int) $d['valor']), 'situacao' => 'pago',
+                        'conta_id' => $d['conta_id'] ?? Vendas::contaPadrao('pix'), 'forma' => 'outro',
+                        'fornecedor_id' => $fornecedor->id, 'nota_fiscal_id' => $nota->id,
+                    ]);
+                }
+
+                return $nota;
+            });
+        } catch (Throwable $e) {
+            throw Recusa::doBanco($e);
+        }
+    }
+
+    public static function cancelar(NotaFiscal $nota, string $motivo): void
+    {
+        $motivo = trim($motivo);
+        if ($motivo === '') {
+            throw new Recusa('Diga por que a nota está sendo apagada.');
+        }
+
+        try {
+            DB::transaction(function () use ($nota, $motivo) {
+                $nota->load('itens.produto');
+                $saldos = Estoque::pecas($nota->itens->pluck('produto_id')->all());
+                foreach ($nota->itens as $item) {
+                    if (($saldos[$item->produto_id]->saldo ?? 0) < $item->quantidade) {
+                        throw new Recusa("A peça {$item->produto->codigo} desta nota já saiu do estoque. Apague a venda ou o ajuste antes.");
+                    }
+                }
+                foreach (LancamentoCaixa::query()->where('nota_fiscal_id', $nota->id)->whereNull('estornado_em')->get() as $l) {
+                    $l->forceFill(['estornado_em' => now(), 'motivo_estorno' => 'Nota apagada: '.$motivo])->save();
+                }
+                $nota->forceFill(['cancelada_em' => now(), 'motivo_cancelamento' => $motivo])->save();
+            });
+        } catch (Throwable $e) {
+            throw Recusa::doBanco($e);
+        }
+    }
+
+    /** @param  array{produto_id: string, quantidade: int, motivo: string, data: string, observacao?: ?string}  $d */
+    public static function ajustar(array $d): AjusteEstoque
+    {
+        try {
+            return DB::transaction(function () use ($d) {
+                $produto = Produto::query()->lockForUpdate()->findOrFail($d['produto_id']);
+                $qtd = max(1, (int) $d['quantidade']);
+                if (Estoque::saldo($produto->id) < $qtd) {
+                    throw new Recusa("A peça {$produto->codigo} não tem {$qtd} unidade(s) disponível(is).");
+                }
+
+                return AjusteEstoque::create(['produto_id' => $produto->id, 'quantidade' => $qtd, 'motivo' => $d['motivo'],
+                    'data' => $d['data'], 'observacao' => $d['observacao'] ?? null]);
+            });
+        } catch (Throwable $e) {
+            throw Recusa::doBanco($e);
+        }
+    }
+
+    public static function estornarAjuste(AjusteEstoque $ajuste, string $motivo): void
+    {
+        if (trim($motivo) === '') {
+            throw new Recusa('Diga por que o ajuste está sendo apagado.');
+        }
+        try {
+            $ajuste->forceFill(['estornado_em' => now(), 'motivo_estorno' => trim($motivo)])->save();
+        } catch (Throwable $e) {
+            throw Recusa::doBanco($e);
+        }
+    }
+}

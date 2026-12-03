@@ -1,0 +1,45 @@
+# Segredos e arquivos pessoais — NUNCA versionar
+.env
+.env.*
+!.env.example
+*.local.md
+*.pem
+*.key
+/auth.json
+
+# Dados reais de loja nunca entram (nomes e pagamentos de clientes: LGPD; custos e margens)
+.dados/
+*.xlsx
+*.xls
+*.csv
+# Fotos do site de uma loja real (config loja.fotos_site); as de teste ficam em tests/Fixtures
+/resources/fotos-site/
+
+# Dependências e arquivos gerados (Laravel / Node)
+/vendor/
+/node_modules/
+/public/build/
+/public/hot
+/public/storage
+/storage/*.key
+/storage/pail
+.phpunit.result.cache
+/.phpunit.cache
+*.log
+# PHP do servidor grava "error_log" na pasta em que roda; na cópia do cPanel isso bloqueia o deploy
+error_log
+npm-debug.log
+.phpactor.json
+
+# Editor e sistema
+/.idea/
+/.fleet/
+/.nova/
+/.zed/
+/.vscode/*
+!/.vscode/extensions.json
+__pycache__/
+desktop.ini
+Thumbs.db
+.DS_Store
+*.local.sql

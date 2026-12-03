@@ -1,0 +1,193 @@
+<?php
+
+namespace App\Http\Controllers\Loja;
+
+use App\Models\Loja\AjusteEstoque;
+use App\Models\Loja\Campanha;
+use App\Models\Loja\Conta;
+use App\Models\Loja\Fornecedor;
+use App\Models\Loja\NotaFiscal;
+use App\Models\Loja\Produto;
+use App\Services\Loja\Estoque;
+use App\Services\Loja\Fotos;
+use App\Services\Loja\Notas;
+use App\Services\Loja\Pecas;
+use App\Services\Loja\Precos;
+use App\Support\Dinheiro;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+
+/** Estoque: peças com saldo e preços, notas fiscais (lançar e "Apagar") e ajustes (vendida sem registro, devolução…). */
+class EstoqueController extends Base
+{
+    public function index(Request $request): View
+    {
+        $hoje = Dinheiro::hoje();
+        $campanha = Campanha::vigente($hoje);
+        $filtro = in_array($request->query('ver'), ['disponiveis', 'paradas', 'sem_foto', 'sem_saldo', 'todas'], true) ? $request->query('ver') : 'disponiveis';
+        $parada = Estoque::diasParada($hoje);
+        $busca = Str::lower(Str::ascii(trim((string) $request->query('q'))));
+
+        $todas = Estoque::pecas()->each(fn ($p) => $p->foto_url = Fotos::url($p));
+        $tipo = array_key_exists($t = (string) $request->query('tipo'), Notas::TIPOS) ? $t : '';
+        $passa = fn ($p, string $f) => match ($f) {
+            'disponiveis' => $p->saldo > 0, 'sem_saldo' => $p->saldo <= 0,
+            'paradas' => ($parada[$p->id] ?? 0) >= Estoque::PARADA_DIAS,
+            'sem_foto' => $p->saldo > 0 && ! $p->foto_url, default => true,
+        };
+        $acha = fn ($p) => $busca === '' || str_contains(Str::lower(Str::ascii($p->codigo.' '.$p->ref_site.' '.$p->descricao)), $busca);
+        $url = fn (array $muda) => route('estoque.index', array_filter(array_merge(['ver' => $filtro, 'tipo' => $tipo, 'q' => $request->query('q')], $muda)));
+        $achadas = $todas->filter($acha);
+        $filtros = collect(['disponiveis' => 'Disponíveis', 'paradas' => 'Paradas 60+ dias', 'sem_foto' => 'Sem foto', 'sem_saldo' => 'Sem unidade', 'todas' => 'Todas'])
+            ->map(fn ($nome, $f) => [$f, $nome, $achadas->filter(fn ($p) => $passa($p, $f) && (! $tipo || $p->tipo === $tipo))->count(), $url(['ver' => $f])])->values()->all();
+        $doFiltro = $achadas->filter(fn ($p) => $passa($p, $filtro));
+        $tipos = collect(['' => 'Todos os tipos'] + Notas::TIPOS)
+            ->map(fn ($nome, $t) => [$t, $nome, $t === '' ? $doFiltro->count() : $doFiltro->where('tipo', $t)->count(), $url(['tipo' => $t])])
+            ->filter(fn ($x) => $x[0] === '' || $x[2] > 0 || $x[0] === $tipo)->values()->all();
+
+        $pecas = $todas->filter(fn ($p) => ! $tipo || $p->tipo === $tipo)
+            ->filter(fn ($p) => match ($filtro) {
+                'disponiveis' => $p->saldo > 0, 'sem_saldo' => $p->saldo <= 0,
+                'paradas' => ($parada[$p->id] ?? 0) >= Estoque::PARADA_DIAS,
+                'sem_foto' => $p->saldo > 0 && ! $p->foto_url, default => true
+            })
+            ->filter(fn ($p) => $busca === '' || str_contains(Str::lower(Str::ascii($p->codigo.' '.$p->ref_site.' '.$p->descricao)), $busca))
+            ->sortByDesc(fn ($p) => $filtro === 'paradas' ? $parada[$p->id] : 0)
+            ->map(function ($p) use ($hoje, $campanha, $parada) {
+                $p->parada = $parada[$p->id] ?? null;
+                $p->preco = Precos::daPeca($p, $p->custo, $hoje, $campanha); // com a campanha, se a peça estiver nela
+                $pix = $p->preco_pix_manual !== null ? (int) round($p->preco_pix_manual * 100) : Precos::sugerido($p->custo);
+                $p->normal = ['pix' => $pix, 'cartao' => Precos::cartao($pix)]; // preço normal (volta depois da campanha)
+
+                return $p;
+            })->values();
+
+        return view('loja.estoque.index', [
+            'pecas' => $pecas, 'filtro' => $filtro, 'filtros' => $filtros, 'tipos' => $tipos, 'tipo' => $tipo, 'busca' => $request->query('q'), 'campanha' => $campanha, 'hoje' => $hoje,
+            'unidades' => $todas->where('saldo', '>', 0)->sum('saldo'),
+            'semFoto' => $todas->filter(fn ($p) => $p->saldo > 0 && ! $p->foto_url)->count(),
+            'paradas' => collect($parada)->filter(fn ($d) => $d >= Estoque::PARADA_DIAS)->count(),
+        ]);
+    }
+
+    /** Editar a peça: descrição, tipo, referência do site, preço manual no Pix e observação (o código não muda). */
+    public function editarPeca(Request $request, Produto $produto): RedirectResponse
+    {
+        $d = $request->validate([
+            'descricao' => ['required', 'string', 'max:200'],
+            'tipo' => ['required', Rule::in(array_keys(Notas::TIPOS))],
+            'ref_site' => ['nullable', 'string', 'max:10'],
+            'preco_pix' => self::valor(false),
+            'observacao' => ['nullable', 'string', 'max:500'],
+        ], [], ['descricao' => 'descrição', 'ref_site' => 'referência do site', 'preco_pix' => 'preço no Pix', 'observacao' => 'observação']);
+
+        return $this->tentar(fn () => Pecas::editar($produto, $d), "Peça {$produto->codigo} atualizada.",
+            fn () => redirect()->to(url()->previous(route('estoque.index'))));
+    }
+
+    /** Foto da peça (enviada pelo app ou a do site), só para quem está logado. */
+    public function foto(Produto $produto): BinaryFileResponse
+    {
+        $arquivo = Fotos::arquivo($produto) ?? abort(404);
+
+        return response()->file($arquivo, ['Cache-Control' => 'private, max-age=604800']);
+    }
+
+    public function salvarFoto(Request $request, Produto $produto): RedirectResponse
+    {
+        $request->validate(['foto' => ['required', 'file', 'max:8192', 'mimes:jpg,jpeg,png,webp']], [], ['foto' => 'foto']);
+
+        return $this->tentar(fn () => Fotos::salvar($produto, $request->file('foto')), "Foto da peça {$produto->codigo} salva.",
+            fn () => redirect()->to(url()->previous(route('estoque.index'))));
+    }
+
+    public function notas(): View
+    {
+        return view('loja.estoque.notas', [
+            'notas' => NotaFiscal::query()->with(['fornecedor', 'itens.produto'])->orderByDesc('emissao')->orderByDesc('created_at')->get(),
+            'ajustes' => AjusteEstoque::query()->with('produto')->whereNull('estornado_em')->orderByDesc('data')->orderByDesc('created_at')->limit(40)->get(),
+        ]);
+    }
+
+    public function novaNota(): View
+    {
+        return view('loja.estoque.nota', [
+            'hoje' => Dinheiro::hoje(),
+            'fornecedores' => Fornecedor::query()->orderBy('nome')->pluck('nome'),
+            'produtos' => Produto::query()->orderBy('codigo')->get(['codigo', 'descricao', 'tipo']),
+            'contas' => Conta::query()->where('ativa', true)->orderBy('ordem')->get(['id', 'nome']),
+        ]);
+    }
+
+    public function salvarNota(Request $request): RedirectResponse
+    {
+        $d = $request->validate([
+            'fornecedor' => ['required', 'string', 'max:150'],
+            'numero' => ['required', 'string', 'max:30'],
+            'emissao' => ['required', 'date_format:Y-m-d'],
+            'valor' => self::valor(),
+            'paga_por' => ['required', Rule::in(['dono', 'loja'])],
+            'forma_pagamento' => ['nullable', 'string', 'max:60'],
+            'conta_id' => ['nullable', 'uuid', 'exists:contas,id'],
+            'observacao' => ['nullable', 'string', 'max:500'],
+            'itens' => ['required', 'array', 'min:1', 'max:100'],
+            'itens.*.codigo' => ['nullable', 'string', 'max:30'],
+            'itens.*.descricao' => ['nullable', 'string', 'max:200'],
+            'itens.*.tipo' => ['nullable', Rule::in(array_keys(Notas::TIPOS))],
+            'itens.*.quantidade' => ['nullable', 'integer', 'between:1,999'],
+            'itens.*.custo' => self::valor(false),
+            'itens.*.desconto' => self::valor(false),
+            'itens.*.preco_pix' => self::valor(false),
+        ], [], ['fornecedor' => 'fornecedor', 'numero' => 'número da nota', 'emissao' => 'emissão', 'valor' => 'valor da nota', 'paga_por' => 'quem pagou']);
+
+        $itens = array_values(array_filter($d['itens'], fn ($i) => filled($i['codigo'] ?? null)));
+        foreach ($itens as $k => $i) {
+            if (self::centavos($i['custo'] ?? null) === null) {
+                return back()->withInput()->withErrors(['geral' => 'Informe o custo unitário da peça '.$i['codigo'].'.']);
+            }
+        }
+
+        return $this->tentar(fn () => Notas::lancar([
+            'fornecedor' => $d['fornecedor'], 'numero' => $d['numero'], 'emissao' => $d['emissao'], 'valor' => self::centavos($d['valor']),
+            'paga_por' => $d['paga_por'], 'forma_pagamento' => $d['forma_pagamento'] ?? null, 'conta_id' => $d['conta_id'] ?? null,
+            'observacao' => $d['observacao'] ?? null,
+            'itens' => array_map(fn ($i) => [
+                'codigo' => $i['codigo'], 'descricao' => $i['descricao'] ?? null, 'tipo' => $i['tipo'] ?? null,
+                'quantidade' => (int) ($i['quantidade'] ?? 1), 'custo' => self::centavos($i['custo']),
+                'desconto' => self::centavos($i['desconto'] ?? null) ?? 0, 'preco_pix' => self::centavos($i['preco_pix'] ?? null),
+            ], $itens),
+        ]), 'Nota lançada. As peças já estão no estoque.', fn () => redirect()->route('estoque.notas'));
+    }
+
+    public function apagarNota(Request $request, NotaFiscal $nota): RedirectResponse
+    {
+        $d = $request->validate(['motivo' => ['required', 'string', 'max:300']], [], ['motivo' => 'motivo']);
+
+        return $this->tentar(fn () => Notas::cancelar($nota, $d['motivo']), "Nota {$nota->numero} apagada.", fn () => redirect()->route('estoque.notas'));
+    }
+
+    public function ajustar(Request $request): RedirectResponse
+    {
+        $d = $request->validate([
+            'produto_id' => ['required', 'uuid', 'exists:produtos,id'],
+            'quantidade' => ['required', 'integer', 'between:1,99'],
+            'motivo' => ['required', Rule::in(array_keys(Notas::MOTIVOS_AJUSTE))],
+            'data' => ['required', 'date_format:Y-m-d'],
+            'observacao' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        return $this->tentar(fn () => Notas::ajustar($d), 'Ajuste lançado.', fn () => redirect()->to(url()->previous(route('estoque.index'))));
+    }
+
+    public function apagarAjuste(Request $request, AjusteEstoque $ajuste): RedirectResponse
+    {
+        $d = $request->validate(['motivo' => ['required', 'string', 'max:300']], [], ['motivo' => 'motivo']);
+
+        return $this->tentar(fn () => Notas::estornarAjuste($ajuste, $d['motivo']), 'Ajuste apagado. A peça voltou ao estoque.',
+            fn () => redirect()->route('estoque.notas'));
+    }
+}

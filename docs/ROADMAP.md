@@ -1,0 +1,75 @@
+# Roadmap: gestao-comercio
+
+Atualizado em 01/12/2026.
+
+## Onde estamos
+
+Etapa **G1 · Base limpa** em revisão (PR aberto). O app roda com a marca fictícia Ateliê Lume, dados iniciais de
+exemplo e a CI; a suíte passa inteira num MySQL 5.7 igual ao da CI. Próximo passo: merge da G1 e início da G2.
+
+## Etapas
+
+Cada etapa é uma branch `etapa/…`, com PR, CI verde e merge feito pelo dono do repositório.
+
+| # | Etapa | Status |
+|---|---|---|
+| G1 | Base limpa: código sem dados reais, marca fictícia, papéis genéricos, dados iniciais de exemplo, CI e licença | 🔄 em revisão |
+| G2 | Dados de demonstração: seeders (clientes, peças, 6 meses de vendas, crediário com atraso, caixa, metas, campanha) e `demo:recriar` | ⏳ |
+| G3 | Modo demonstração: "Entrar na demonstração", faixa de dados fictícios, limites, cron noturno | ⏳ |
+| G4 | Qualidade: testes de ponta a ponta (nova venda, dar baixa), acessibilidade, 360 px, prints | ⏳ |
+| G5 | Documentação (README, regras de negócio, modelo de dados, ADRs, segurança, deploy), varredura de segredos no histórico e repositório público | ⏳ |
+| G6 | Demonstração no ar (subdomínio, banco, cron) ⚠️ ação em produção | ⏳ |
+| G7 | Integração com a [`vitrine-loja`](https://github.com/PabloHoDev/vitrine-loja): catálogo público em JSON (sem custo nem margem) lido no build da vitrine | ⏳ |
+
+### G1 · Base limpa
+
+- [x] Código copiado só dos arquivos versionados, com histórico começando do zero
+- [x] Ficaram de fora: site e protótipo, apresentação, scripts da planilha, importação da planilha (comando e
+      testes), fotos reais das peças, logo e monograma reais e a pasta `docs/` da origem
+- [x] Marca fictícia **Ateliê Lume** em `config/loja.php` (nome, artigo, descritor, prefixo `LU-`, pasta das fotos
+      do site); `APP_NAME`, manifesto do PWA e títulos das páginas
+- [x] Tokens de cor com nomes semânticos (`primaria`, `detalhe`, `foco`…) e paleta da vitrine, conferida em
+      contraste AA; fontes Fraunces e Manrope servidas pelo próprio app
+- [x] Monograma vetorial inline (`x-monograma`), ícones do PWA e favicon gerados a partir dele
+- [x] Papéis genéricos `dono` e `admin` (também em "nota paga por"); comandos `loja:criar-usuario` e
+      `loja:nova-senha-temporaria`; bancos e usuários `gestao`, `gestao_app`, `gestao_migra`
+- [x] Dados iniciais trocados por exemplos: premissas de preço, maquininha (`Maquininha Exemplo`, taxas
+      inventadas), categorias; sem campanha nem fornecedor semeados (a campanha de exemplo entra na G2)
+- [x] Textos sem a loja de origem: fuso de Brasília, telefones `(11)`, cidade de exemplo, mensagens do WhatsApp com
+      o nome da configuração, nenhuma menção a quem administra a loja real
+- [x] Testes: CNPJs fictícios (dígitos válidos), foto fictícia em `tests/Fixtures/`, expectativas recalculadas pelas
+      premissas novas; teste da previsão com data fixa (falhava a partir de dezembro de 2026)
+- [x] Suíte verde localmente (214 testes, 1 pulado de propósito), Pint e build
+- [x] Licença MIT, `CLAUDE.md` e este roadmap
+
+## Determinado
+
+| Decisão | Data |
+|---|---|
+| Marca fictícia **Ateliê Lume**, a mesma da vitrine; prefixo de referência `LU-` | 30/11/2026 |
+| Papéis `dono` e `admin` | 01/12/2026 |
+| Premissas, taxas e categorias iniciais são exemplos; a loja ajusta em Configurações | 01/12/2026 |
+| Fuso de exibição `America/Sao_Paulo` (UTC−3, como a origem); banco continua em UTC | 01/12/2026 |
+| Fontes Fraunces e Manrope (`@fontsource`), no lugar das da marca de origem | 01/12/2026 |
+| Licença MIT | 30/11/2026 |
+| Repositório privado até a varredura da G5 | 01/12/2026 |
+
+## A determinar
+
+- **Juntar as migrations numa base limpa.** Hoje são 9 arquivos, na ordem em que o app cresceu. Como nenhuma foi
+  aplicada fora daqui, dá para juntar. Recomendação: juntar na G5, junto com o modelo de dados, para o diagrama e as
+  migrations contarem a mesma história; até lá, manter como está (a suíte cobre tudo).
+- **Várias maquininhas cadastráveis.** Hoje a tabela de taxas é de uma maquininha por vez. Permitir várias muda
+  regra de negócio (precisa de ok). Recomendação: deixar para depois da G3; não é necessário para a demonstração.
+- **Endereço da demonstração (G6).** O `.cpanel.yml` aponta para `demo-gestao.crowstack.com.br`, a confirmar.
+- **Biblioteca de testes de ponta a ponta (G4).** Recomendação: o plugin de navegador do Pest. Biblioteca nova:
+  precisa de ok.
+
+## Riscos
+
+- **As versões vão se distanciar.** Correções no app de origem não chegam sozinhas aqui. Regra: esta versão é uma
+  "foto"; melhorias passam à mão, só quando valerem para o portfólio, sempre sem dados reais.
+- **Comentários com datas.** Os comentários guardam datas de decisões (novembro de 2026). Não são dados da loja, mas
+  a G5 revisa o texto antes de abrir o repositório.
+- **Servidor compartilhado (G6).** A demo divide a hospedagem com outros apps; o limite de requisições da G3
+  protege todos.

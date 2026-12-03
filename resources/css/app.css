@@ -1,0 +1,60 @@
+@import 'tailwindcss';
+
+/* Fontes servidas pelo próprio app (nada de site externo: CSP rígida). Só o alfabeto latino. */
+@import '@fontsource/fraunces/latin-500.css';
+@import '@fontsource/fraunces/latin-600.css';
+@import '@fontsource/fraunces/latin-500-italic.css';
+@import '@fontsource/manrope/latin-400.css';
+@import '@fontsource/manrope/latin-500.css';
+@import '@fontsource/manrope/latin-600.css';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../**/*.blade.php';
+@source '../**/*.js';
+
+/* Identidade do Ateliê Lume (marca fictícia, a mesma da vitrine-loja): azul-noite, latão e papel. Tema claro.
+   Contraste conferido (WCAG AA, 4,5:1 ou mais) de todo token de texto sobre fundo, superficie, superficie-2 e lateral,
+   e do branco sobre primaria. `detalhe`, `ouro` e `linha` são só decorativos (filetes, bordas, gráficos, ícones).
+   Trocar de loja: editar estes tokens, config/loja.php, o componente x-monograma e os ícones em public/. */
+@theme {
+    --font-serif: 'Fraunces', Georgia, 'Times New Roman', serif;
+    --font-sans: 'Manrope', 'Segoe UI', system-ui, sans-serif;
+
+    --color-fundo: #faf8f4; /* papel: fundo da página */
+    --color-superficie: #fffdf9; /* cartões */
+    --color-superficie-2: #efe9df;
+    --color-linha: #ddd3c0; /* bordas */
+    --color-titulo: #1d2635; /* azul-noite */
+    --color-texto: #2b3445;
+    --color-suave: #5b6372;
+    --color-primaria: #33476a; /* cor de assinatura: botões, aba ativa, links */
+    --color-detalhe: #c4933f; /* latão: detalhes */
+    --color-ouro: #b08d4f;
+    --color-ouro-texto: #85561a;
+    --color-lateral: #efe9df; /* cabeçalho e menus */
+    --color-foco: #2c6cb0;
+    --color-ok: #344331;
+    --color-atencao: #8f561a;
+    --color-ruim: #a4493c;
+}
+
+html {
+    color-scheme: light;
+}
+body {
+    @apply bg-fundo font-sans text-texto antialiased;
+}
+:focus-visible {
+    outline: 2px solid var(--color-foco);
+    outline-offset: 2px;
+}
+
+/* Celular (correção de 29/11/2026): item de grade pode encolher até a largura da tela. Sem isto, uma tabela com rolagem
+   própria, um select com opção comprida ou uma linha que não quebra alargavam o item e empurravam a página para o lado. */
+.grid > * {
+    min-width: 0;
+}
+select {
+    max-width: 100%;
+}
