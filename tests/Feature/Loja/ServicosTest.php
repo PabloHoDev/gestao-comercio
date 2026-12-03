@@ -199,3 +199,13 @@ it('caixa: aporte, despesa a pagar, pagamento e transferência entre contas', fu
     Lancamentos::estornar($conta->refresh(), 'Paguei pela conta pessoal');
     expect($saldo('Conta da loja'))->toBe(30000);
 });
+
+it('a nova venda grava o WhatsApp no formato da ficha e recusa número inválido', function () {
+    $venda = Vendas::registrar(['cliente' => 'Cliente Exemplo Z', 'whatsapp' => '11 99999 7777', 'data' => '2026-11-20', 'forma' => 'pix',
+        'itens' => [['descricao' => 'Peça', 'preco' => 5000]]]);
+
+    expect($venda->cliente->whatsapp)->toBe('(11) 9 9999-7777')
+        ->and(fn () => Vendas::registrar(['cliente' => 'Cliente Exemplo Y', 'whatsapp' => '123', 'data' => '2026-11-20', 'forma' => 'pix',
+            'itens' => [['descricao' => 'Peça', 'preco' => 5000]]]))->toThrow(Recusa::class, 'WhatsApp inválido')
+        ->and(DB::table('clientes')->where('nome', 'Cliente Exemplo Y')->exists())->toBeFalse();
+});

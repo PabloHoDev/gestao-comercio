@@ -52,3 +52,9 @@ it('Caixa e Estoque: chips com contagem (a pagar, tipos de peça)', function () 
     $this->get('/estoque')->assertOk()->assertSeeInOrder(['Disponíveis', '(2)'])->assertSeeInOrder(['Brincos', '(1)', 'Colares', '(1)']);
     $this->get('/estoque?tipo=colares')->assertOk()->assertSee('COLAR X')->assertDontSee('BRINCO X');
 });
+
+it('Vendas: a busca trata % e _ como letras, não como curinga', function () {
+    $this->get('/vendas?q=%25')->assertOk()->assertDontSee('Cliente Exemplo A')->assertDontSee('Cliente Exemplo B');
+    $this->get('/vendas?q=_')->assertOk()->assertDontSee('Cliente Exemplo A');
+    $this->get('/vendas?q=Exemplo A')->assertOk()->assertSee('Cliente Exemplo A')->assertDontSee('Cliente Exemplo B');
+});

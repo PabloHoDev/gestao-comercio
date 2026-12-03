@@ -7,6 +7,7 @@
 # Regras deste arquivo:
 # - cada tarefa é uma linha de texto YAML: nada de ": " (dois-pontos + espaço) sem aspas (o CI confere);
 # - sem $APP/.env (pasta do subdomínio, definida na 1ª tarefa) o deploy para antes de copiar qualquer coisa;
+# - o .env do servidor precisa de APP_ENV=production e APP_DEBUG=false (senão um erro mostraria detalhes do servidor);
 # - .env, storage/, .well-known (certificado HTTPS) e .user.ini/php.ini do servidor nunca são tocados; APP_KEY é gerada aqui se estiver vazia;
 # - se uma tarefa falhar, o app fica em manutenção (503) até o próximo deploy dar certo;
 # - permissões forçadas (pastas 755, arquivos 644): o rsync -a copiaria as do clone do cPanel, e uma
@@ -24,6 +25,8 @@ deployment:
     - /bin/echo "$(/bin/date '+%F %T') inicio $(/usr/bin/git rev-parse --short HEAD)" >> $LOG
     - /bin/mkdir -p $APP
     - /usr/bin/test -f $APP/.env
+    - /bin/grep -q '^APP_ENV=production' $APP/.env
+    - /bin/grep -q '^APP_DEBUG=false' $APP/.env
     - /usr/bin/test -f $APP/artisan && $PHP $APP/artisan down --retry=15 >> $LOG 2>&1 || /bin/true
     - /usr/bin/rsync -a --checksum --chmod=D755,F644 --delete --exclude=/.git --exclude=/.env --exclude=/storage/ --exclude=.well-known --exclude=.user.ini --exclude=php.ini ./ $APP/ >> $LOG 2>&1
     - /usr/bin/rsync -a --chmod=D755,F644 --ignore-existing ./storage/ $APP/storage/ >> $LOG 2>&1

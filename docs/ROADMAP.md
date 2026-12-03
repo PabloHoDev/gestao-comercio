@@ -54,6 +54,21 @@ Cada etapa é uma branch `etapa/…`, com PR, CI verde e merge feito pelo dono d
 - [x] `CONTRIBUTING.md`, `SECURITY.md`, template de PR e de issue
 - [x] CI: job do Gitleaks e actions fixadas por SHA
 
+### Correções da auditoria de segurança (03/12/2026)
+
+Sem achado crítico ou alto. Corrigidos os médios e baixos:
+
+- [x] Cookie de sessão só por HTTPS em produção (padrão `true` com `APP_ENV=production`)
+- [x] Deploy para se o `.env` do servidor não tiver `APP_ENV=production` e `APP_DEBUG=false`
+- [x] GitHub: varredura de segredos, push protection e Dependabot ligados
+- [x] Sem as rotas `/storage/{path}` (disco `local` com `serve => false`)
+- [x] Foto: até 6.000 px de lado e 24 megapixels (memória do GD ao regravar)
+- [x] WhatsApp da nova venda no formato da ficha, ou recusado
+- [x] Travas contra corrida na baixa (venda) e no cancelamento de nota (peças)
+- [x] Busca de vendas com `%` e `_` como letras
+- [ ] Mantido de propósito: o `.htaccess` aceita `X-Forwarded-Proto` (proxy da hospedagem; sem ele, laço de redirecionamento)
+- [ ] A conferir no cPanel (G6): raiz do subdomínio em `public/` e `.env` de produção
+
 ## Determinado
 
 | Decisão | Data |
