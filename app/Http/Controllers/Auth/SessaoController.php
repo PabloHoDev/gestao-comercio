@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Middleware\SessaoValida;
 use App\Models\User;
 use App\Services\Auditoria;
+use App\Support\Demo;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -40,7 +41,8 @@ class SessaoController extends Controller
             return redirect()->route('inicio');
         }
 
-        return view('auth.entrar', ['senhaLigada' => self::senhaLigada(), 'googleLigado' => self::googleLigado()]);
+        return view('auth.entrar', ['senhaLigada' => self::senhaLigada(), 'googleLigado' => self::googleLigado(),
+            'demonstracao' => Demo::ligada()]);
     }
 
     /** O botão do Google só aparece com as chaves do Google Cloud no .env. */

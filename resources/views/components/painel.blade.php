@@ -47,7 +47,7 @@
                     @if (auth()->user()->ehAdmin())
                         <a href="{{ route('configuracoes') }}" class="rounded px-2 py-1.5 hover:bg-fundo">Configurações</a>
                     @endif
-                    @if (\App\Http\Controllers\Auth\SessaoController::senhaLigada())
+                    @if (\App\Http\Controllers\Auth\SessaoController::senhaLigada() && ! \App\Support\Demo::ligada())
                         <a href="{{ route('senha.form') }}" class="rounded px-2 py-1.5 hover:bg-fundo">Trocar a senha</a>
                     @endif
                     <form method="POST" action="{{ route('sair') }}">

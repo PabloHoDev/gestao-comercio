@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Auth\DemonstracaoController;
 use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\SenhaController;
 use App\Http\Controllers\Auth\SessaoController;
@@ -22,6 +23,8 @@ Route::middleware('guest')->group(function () {
     Route::post('/entrar', [SessaoController::class, 'store'])->name('entrar');
     Route::post('/entrar/google', [GoogleController::class, 'redirecionar'])->name('entrar.google');
     Route::get('/entrar/google/retorno', [GoogleController::class, 'retorno'])->name('entrar.google.retorno');
+    // Só com LOJA_DEMO=true (o controller responde 404 fora da demonstração).
+    Route::post('/entrar/demonstracao', [DemonstracaoController::class, 'store'])->middleware('throttle:10,1')->name('entrar.demonstracao');
 });
 
 Route::middleware('auth')->group(function () {
