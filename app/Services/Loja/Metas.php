@@ -116,6 +116,7 @@ final class Metas
     /** O dono define a meta de um mês (atual ou futuro), com motivo. */
     public static function definir(string $mes, int $valor, ?string $motivo): void
     {
+        self::exigirMesAberto($mes);
         if ($valor <= 0) {
             throw new Recusa('A meta precisa ser maior que zero.');
         }
@@ -135,6 +136,7 @@ final class Metas
 
     public static function voltarAutomatica(string $mes): void
     {
+        self::exigirMesAberto($mes);
         DB::table('metas_mensais')->where('mes', $mes.'-01')->update(['ativa' => false, 'updated_at' => now()]);
     }
 
@@ -145,6 +147,14 @@ final class Metas
         $lucro = $meses->sum(fn ($m) => self::lucro($m->mes)['lucro']);
 
         return ['investido' => $investido, 'lucro' => $lucro, 'devolvido' => $investido ? min(1, max(0, $lucro / $investido)) : 0];
+    }
+
+    /** Mês que já passou fica com a meta que tinha: nem nova meta, nem volta ao automático. */
+    private static function exigirMesAberto(string $mes): void
+    {
+        if ($mes < substr(Dinheiro::hoje(), 0, 7)) {
+            throw new Recusa('Mês que já passou fica com a meta que tinha.');
+        }
     }
 
     private static function c(string|float|int|null $decimal): int

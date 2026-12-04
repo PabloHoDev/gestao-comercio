@@ -45,10 +45,6 @@ class MetasController extends Base
             'motivo' => ['nullable', 'string', 'max:300'],
         ], [], ['valor' => 'meta', 'motivo' => 'motivo']);
 
-        if ($d['mes'] < substr(Dinheiro::hoje(), 0, 7)) {
-            return back()->withErrors(['geral' => 'Mês que já passou fica com a meta que tinha.']);
-        }
-
         return $this->tentar(fn () => Metas::definir($d['mes'], self::centavos($d['valor']), $d['motivo'] ?? null),
             'Meta de '.Painel::nomeMes($d['mes']).' definida.', fn () => redirect()->route('metas.index', ['mes' => $d['mes']]));
     }
@@ -56,8 +52,8 @@ class MetasController extends Base
     public function automatica(Request $request): RedirectResponse
     {
         $d = $request->validate(['mes' => ['required', 'date_format:Y-m']]);
-        Metas::voltarAutomatica($d['mes']);
 
-        return redirect()->route('metas.index', ['mes' => $d['mes']])->with('status', 'A meta voltou para a automática.');
+        return $this->tentar(fn () => Metas::voltarAutomatica($d['mes']),
+            'A meta voltou para a automática.', fn () => redirect()->route('metas.index', ['mes' => $d['mes']]));
     }
 }
