@@ -7,7 +7,8 @@ Atualizado em 04/12/2026.
 G1, A1 e as correções da auditoria de segurança concluídas. Agora as **melhorias pedidas pela loja** (E1 a E5),
 feitas aqui primeiro, com dados fictícios, e depois portadas para o app da loja real. Etapa **E1 · Conferência dos
 registros** (PR #6), **E2 · Peça avulsa** (PR #7), **E3 · Troca com o fornecedor** (PR #9) e **E4 · Troca com a cliente**
-(PR #10) e **E5 · Importar nota pelo XML** (PR #11) concluídas. Agora a **G2 · Dados de demonstração**.
+(PR #10) e **E5 · Importar nota pelo XML** (PR #11) concluídas, e a **G2 · Dados de demonstração** (PR #14). Agora a
+**G3 · Modo demonstração**.
 
 ## Etapas
 
@@ -22,8 +23,8 @@ Cada etapa é uma branch `etapa/…`, com PR, CI verde e merge feito pelo dono d
 | E3 | Troca com o fornecedor: a peça de uma nota volta ao fornecedor e outra entra no lugar dela, ligada à mesma nota | ✅ |
 | E4 | Troca com a cliente: a peça devolvida volta ao estoque, a nova sai, e a diferença de preço é acertada na hora no caixa | ✅ |
 | E5 | Importar nota fiscal pelo XML da NF-e, com conferência antes de lançar | ✅ |
-| G2 | Dados de demonstração: seeders (clientes, peças, 6 meses de vendas, crediário com atraso, caixa, metas, campanha) e `demo:recriar` | 🔄 em andamento |
-| G3 | Modo demonstração: "Entrar na demonstração", faixa de dados fictícios, limites, cron noturno | ⏳ |
+| G2 | Dados de demonstração: seeders (clientes, peças, 6 meses de vendas, crediário com atraso, caixa, metas, campanha) e `demo:recriar` | ✅ |
+| G3 | Modo demonstração: "Entrar na demonstração", faixa de dados fictícios, limites, cron noturno | 🔄 em andamento |
 | G4 | Qualidade: testes de ponta a ponta (nova venda, dar baixa), acessibilidade, 360 px, prints | ⏳ |
 | G5 | Documentação (README com prints, regras de negócio, modelo de dados, ADRs, deploy) e nova varredura antes da v1.0.0. Os ADRs 0001 a 0007 já estão em [`docs/adr/`](adr/README.md) | ⏳ |
 | G6 | Demonstração no ar (subdomínio, banco, cron) ⚠️ ação em produção | ⏳ |
@@ -176,7 +177,27 @@ Decisões (04/12/2026): listas fixas, sem Faker (a demonstração é sempre a me
 - [x] Testes em `tests/Feature/Demo/`: a conferência dos registros fecha sem erro em três datas (meio do mês, dia 1,
       fim de fevereiro); a história esperada (campanha, meta, atraso, perda, venda apagada); só contatos de exemplo;
       as duas travas do comando
-- [ ] PR da G2 e CI verde
+- [x] PR da G2 e CI verde (PR #14)
+
+### G3 · Modo demonstração
+
+Decisões (04/12/2026), tudo só com `LOJA_DEMO=true`:
+
+- Entrada por um botão "Entrar na demonstração" na tela de login, numa pessoa fictícia única criada pelo
+  `demo:recriar` (`demonstracao@example.com`, senha sorteada que ninguém usa). Todos os visitantes veem os mesmos dados.
+- Papel `admin`, para Configurações e a Conferência dos registros aparecerem na demonstração.
+- O visitante usa o app inteiro, com limites: não troca a senha, não envia foto (ocupa disco) e não muda premissas
+  nem taxas; até 20 gravações por minuto por IP (o servidor é compartilhado).
+- Os dados voltam ao original toda madrugada, às 04:00 (Brasília), depois da conferência das 03:30.
+
+- [x] `App\Support\Demo` (a chave, a pessoa, as rotas bloqueadas e o limite) e o middleware `ModoDemonstracao`
+- [x] Botão na tela de login (`POST /entrar/demonstracao`, 10 por minuto) e a ação de auditoria `LOGIN_DEMO`
+- [x] Faixa "Demonstração com dados fictícios" no topo de todas as telas; "Trocar a senha" some do menu
+- [x] `demo:recriar --force` agendado às 04:00; a pessoa da demonstração é recriada junto com os dados
+- [x] Testes em `tests/Feature/Demo/ModoDemonstracaoTest.php`: desligado não muda nada; entrada, bloqueios, limite e
+      agendamento
+- [ ] PR da G3 e CI verde
+- [ ] No servidor (G6): `LOJA_DEMO=true` no `.env` da demonstração e o cron do cPanel com `schedule:run`
 
 ### Sugestões de melhoria (a decidir)
 
@@ -252,3 +273,4 @@ Decisões (04/12/2026): listas fixas, sem Faker (a demonstração é sempre a me
 | 04/12/2026 | E3 mergeada (PR #9). E4 iniciada: decisões, tabela, caixa, serviço, conferência, tela e testes | PR da E4 |
 | 04/12/2026 | E4 mergeada (PR #10). E5 iniciada: leitura do XML, tela de importação, fornecedor pelo CNPJ, testes e telas conferidas no celular e no computador | PR da E5; depois, G2 |
 | 04/12/2026 | E5 mergeada (PR #11). Auditoria de segurança e profissionalismo: meta de mês passado (PR #12) e ADRs (PR #13). G2 iniciada: catálogo, semeador, `demo:recriar` e testes | PR da G2 |
+| 04/12/2026 | PRs #12, #13 e #14 mergeados (G2 concluída). G3 iniciada: decisões, entrada pelo botão, faixa, bloqueios, limite, agendamento e testes | PR da G3 |

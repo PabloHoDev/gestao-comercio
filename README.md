@@ -105,7 +105,9 @@ php artisan serve                  # http://127.0.0.1:8000
 ```
 
 Para ver o app com seis meses de uma loja fictícia: `LOJA_DEMO=true` no `.env` e `php artisan demo:recriar`.
-O comando **apaga o banco** e grava a demonstração; depois, crie a pessoa de novo com `loja:criar-usuario`.
+O comando **apaga o banco** e grava a demonstração. Com `LOJA_DEMO=true`, a tela de login ganha o botão
+"Entrar na demonstração", uma faixa avisa que os dados são fictícios e algumas ações ficam bloqueadas (trocar a
+senha, enviar foto, mudar premissas e taxas). No servidor, os dados voltam ao original toda madrugada.
 
 ## Testes
 
@@ -149,8 +151,8 @@ Desenvolvido em etapas curtas, cada uma numa branch própria com Pull Request e 
 roadmap é atualizado no mesmo PR que fecha cada etapa. O projeto teve apoio
 de IA (Claude Code); as regras do repositório para quem programa, gente ou IA, estão no `CLAUDE.md`.
 
-Faz parte do portfólio da [CrowStack](https://crowstack.com.br). A vitrine online que se conecta a esta gestão
-está em [`vitrine-loja`](https://github.com/PabloHoDev/vitrine-loja).
+Faz parte do portfólio da [CrowStack](https://crowstack.com.br). Esta é a gestão da loja fictícia Ateliê Lume; o site
+da mesma loja (uma vitrine estática, sem backend) está em [`vitrine-loja`](https://github.com/PabloHoDev/vitrine-loja).
 
 ## Licença
 
