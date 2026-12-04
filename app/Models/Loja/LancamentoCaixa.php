@@ -14,7 +14,7 @@ class LancamentoCaixa extends Model
     protected $table = 'lancamentos_caixa';
 
     /** Colunas que os serviços gravam. id, criado_por e cancelamento/estorno ficam de fora (o servidor usa forceFill). */
-    protected $fillable = ['data', 'descricao', 'categoria_id', 'valor', 'situacao', 'conta_id', 'conta_destino_id', 'forma', 'fornecedor_id', 'nota_fiscal_id', 'recebimento_id', 'venda_id', 'observacao'];
+    protected $fillable = ['data', 'descricao', 'categoria_id', 'valor', 'situacao', 'conta_id', 'conta_destino_id', 'forma', 'fornecedor_id', 'nota_fiscal_id', 'recebimento_id', 'venda_id', 'troca_cliente_id', 'observacao'];
 
     protected function casts(): array
     {

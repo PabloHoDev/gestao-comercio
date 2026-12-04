@@ -6,8 +6,8 @@ Atualizado em 04/12/2026.
 
 G1, A1 e as correções da auditoria de segurança concluídas. Agora as **melhorias pedidas pela loja** (E1 a E5),
 feitas aqui primeiro, com dados fictícios, e depois portadas para o app da loja real. Etapa **E1 · Conferência dos
-registros** (PR #6) e **E2 · Peça avulsa** (PR #7) concluídas; **E3 · Troca com o fornecedor** em andamento. A G2 e as
-seguintes ficam depois das melhorias.
+registros** (PR #6), **E2 · Peça avulsa** (PR #7) e **E3 · Troca com o fornecedor** (PR #9) concluídas; **E4 · Troca com
+a cliente** em andamento. A G2 e as seguintes ficam depois das melhorias.
 
 ## Etapas
 
@@ -19,8 +19,8 @@ Cada etapa é uma branch `etapa/…`, com PR, CI verde e merge feito pelo dono d
 | A1 | Abertura pública: varredura, histórico novo, README "em construção", CONTRIBUTING, SECURITY, templates, Gitleaks e actions por SHA | ✅ |
 | E1 | Conferência dos registros: `loja:conferir` (toda madrugada), tela em Configurações e revisão fluxo a fluxo | ✅ |
 | E2 | Peça avulsa: entrada de peça sem nota fiscal (nota interna AV-001…), com o mesmo cálculo de estoque e custo | ✅ |
-| E3 | Troca com o fornecedor: a peça de uma nota volta ao fornecedor e outra entra no lugar dela, ligada à mesma nota | 🔄 em andamento |
-| E4 | Troca com a cliente: a peça devolvida volta ao estoque, a nova sai, e a diferença de preço é acertada na hora no caixa | ⏳ |
+| E3 | Troca com o fornecedor: a peça de uma nota volta ao fornecedor e outra entra no lugar dela, ligada à mesma nota | ✅ |
+| E4 | Troca com a cliente: a peça devolvida volta ao estoque, a nova sai, e a diferença de preço é acertada na hora no caixa | 🔄 em andamento |
 | E5 | Importar nota fiscal pelo XML da NF-e, com conferência antes de lançar | ⏳ |
 | G2 | Dados de demonstração: seeders (clientes, peças, 6 meses de vendas, crediário com atraso, caixa, metas, campanha) e `demo:recriar` | ⏳ |
 | G3 | Modo demonstração: "Entrar na demonstração", faixa de dados fictícios, limites, cron noturno | ⏳ |
@@ -118,7 +118,25 @@ Sem achado crítico ou alto. Corrigidos os médios e baixos:
 - [x] Conferência cobra a auditoria de criação das trocas
 - [x] Tela: em Notas e ajustes, "Trocar peça com o fornecedor" em cada nota, a lista das trocas e "Desfazer troca"
 - [x] Testes em `tests/Feature/Loja/TrocaFornecedorTest.php` (serviço, cascata, triggers e tela)
-- [ ] PR da E3 e CI verde
+- [x] PR #9 com CI verde, mergeado em 04/12/2026
+
+### E4 · Troca com a cliente
+
+- [x] Migration `create_trocas_cliente`: venda, linha da venda, peça devolvida (a da linha), peça nova, quantidade,
+      preços, tabela (Pix/cartão) e diferença; `lancamentos_caixa.troca_cliente_id`; categorias "Troca com cliente:
+      diferença recebida" (entrada) e "diferença devolvida" (saída). Triggers: devolvida precisa ser da venda,
+      diferença = quantidade × (nova − devolvida), troca imutável (desfazer = estornar), autor, auditoria, anti-DELETE e
+      `vendas_bu_troca`, que não deixa apagar venda com troca ativa
+- [x] `Vendas::trocar`: devolvida vale o que a cliente pagou na linha; nova vale o preço do dia pela regra, na mesma
+      tabela da linha (com campanha); diferença positiva entra no caixa, negativa sai, zero não mexe; a venda não muda
+- [x] `Vendas::desfazerTroca`: só com a peça devolvida no estoque; a diferença é estornada junto. A diferença não sai
+      sozinha pelo caixa ("desfaça a troca na venda")
+- [x] Estoque conta a troca (devolvida volta, nova sai); "peça parada" considera a data da troca
+- [x] Conferência: nova verificação "Diferença da troca com a cliente no caixa" e auditoria de criação das trocas
+- [x] Tela da venda: "Trocar esta peça" em cada peça (código com lista das peças disponíveis) e "Trocas com a cliente"
+      com "Desfazer troca"
+- [x] Testes em `tests/Feature/Loja/TrocaClienteTest.php` (diferença +, − e zero, cartão, recusas, cascata, triggers e tela)
+- [ ] PR da E4 e CI verde
 
 ### Sugestões de melhoria (a decidir)
 
@@ -150,10 +168,18 @@ Sem achado crítico ou alto. Corrigidos os médios e baixos:
 | Troca com o fornecedor: a peça sai do estoque e outra entra no lugar, ligada à mesma nota, sem mexer no caixa | 03/12/2026 |
 | Importar nota: pelo XML da NF-e (sem biblioteca nova); PDF só se algum fornecedor não mandar XML | 03/12/2026 |
 | Conferência: só admin vê a tela; o detalhe nunca leva nome de cliente | 03/12/2026 |
+| Troca com a cliente: tabela `trocas_cliente` e a diferença como lançamento do caixa ligado à troca, em 2 categorias novas; peça nova pelo preço do dia (regra, mesma tabela Pix/cartão da venda); trava em cascata (venda com troca ativa não é apagada; desfazer só com a devolvida no estoque) | 04/12/2026 |
 | Troca com o fornecedor: tabela própria `trocas_fornecedor` (a nota não muda), a peça nova herda o custo líquido da que voltou, e trava em cascata (nota com troca ativa não é apagada; desfazer só com a peça nova no estoque) | 04/12/2026 |
 | Peça avulsa: coluna `avulsa` em `notas_fiscais` (validada no banco), fornecedor opcional ("Compra avulsa") e numeração AV-001 única para a loja, sem reaproveitar número de avulsa cancelada | 03/12/2026 |
 
 ## A determinar
+
+- **Diferença da troca com a cliente no cartão.** Hoje a diferença só é acertada em Pix ou dinheiro, porque no cartão
+  entraria a taxa da maquininha. Recomendação: manter assim até a loja pedir; se pedir, lançar como recebimento da
+  maquininha com a taxa, como na venda.
+- **Lucro da venda depois da troca.** O lucro do mês usa as peças da venda original; a troca muda a peça e o caixa,
+  mas não o cálculo do lucro. Recomendação: tratar junto com o fechamento do mês (sugestão 4), se a loja usar muito
+  a troca.
 
 - **Juntar as migrations numa base limpa.** Hoje são 9 arquivos, na ordem em que o app cresceu. Como nenhuma foi
   aplicada fora daqui, dá para juntar. Recomendação: juntar na G5, junto com o modelo de dados, para o diagrama e as
@@ -182,3 +208,4 @@ Sem achado crítico ou alto. Corrigidos os médios e baixos:
 | 03/12/2026 | E1 concluída e mergeada (PR #6, CI verde: 239 testes, 1 pulado). Sugestões 7 e 8 | E2 · Peça avulsa |
 | 03/12/2026 | E2 pronta para PR: decisões da peça avulsa, migration, serviço, tela e testes; suíte verde | PR da E2 |
 | 04/12/2026 | E2 mergeada (PR #7); Laravel 13.45 (PR #8). E3 iniciada: decisões, tabela, serviço, tela e testes | PR da E3 |
+| 04/12/2026 | E3 mergeada (PR #9). E4 iniciada: decisões, tabela, caixa, serviço, conferência, tela e testes | PR da E4 |

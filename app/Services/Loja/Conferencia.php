@@ -47,12 +47,14 @@ final class Conferencia
                 'Nenhuma peça com mais saídas (vendas e ajustes) do que entradas (notas).', self::estoqueNegativo()),
             self::verificacao('nota_caixa', 'Nota paga pela loja saiu do caixa', 'erro',
                 'Nota ativa paga pela loja tem a saída no caixa com o mesmo valor; nota apagada não tem saída valendo.', self::notaNoCaixa()),
+            self::verificacao('troca_caixa', 'Diferença da troca com a cliente no caixa', 'erro',
+                'Troca com a cliente ativa tem a diferença no caixa (entrada ou saída) com o mesmo valor; troca desfeita não tem lançamento valendo.', self::trocaNoCaixa()),
             self::verificacao('nota_itens', 'Peças da nota somam o valor da nota', 'atencao',
                 'Quantidade × custo − desconto das peças bate com o valor da nota (frete ou imposto à parte podem explicar a diferença).', self::itensDaNota()),
             self::verificacao('conta_negativa', 'Contas sem saldo negativo', 'atencao',
                 'Saldo negativo costuma ser aporte ou saldo inicial que não foi lançado.', self::contaNegativa()),
             self::verificacao('auditoria', 'Todo registro tem a auditoria de criação', 'erro',
-                'Cada venda, pagamento, nota, lançamento, peça, cliente e troca com o fornecedor tem o evento de criação na auditoria (gravado pelo banco).', self::auditoriaFaltando()),
+                'Cada venda, pagamento, nota, lançamento, peça, cliente e troca (com o fornecedor ou com a cliente) tem o evento de criação na auditoria (gravado pelo banco).', self::auditoriaFaltando()),
         ];
     }
 
@@ -192,6 +194,25 @@ final class Conferencia
             })->filter()->values();
     }
 
+    private static function trocaNoCaixa(): Collection
+    {
+        $lanc = DB::table('lancamentos_caixa as l')->join('categorias_caixa as c', 'c.id', '=', 'l.categoria_id')
+            ->whereNull('l.estornado_em')->whereNotNull('l.troca_cliente_id')->groupBy('l.troca_cliente_id')
+            ->select('l.troca_cliente_id', DB::raw("SUM(CASE WHEN c.tipo = 'entrada' THEN l.valor ELSE -l.valor END) as soma"));
+
+        return DB::table('trocas_cliente as t')->join('vendas as v', 'v.id', '=', 't.venda_id')
+            ->leftJoinSub($lanc, 'l', 'l.troca_cliente_id', '=', 't.id')
+            ->orderBy('t.data')->get(['v.numero', 't.diferenca', 't.estornado_em', 'l.soma'])
+            ->map(function ($t) {
+                $caixa = self::c($t->soma ?? 0);
+                $problema = $t->estornado_em !== null
+                    ? ($caixa !== 0 ? 'troca desfeita, mas a diferença de '.Dinheiro::reais(abs($caixa), true).' ainda vale no caixa' : null)
+                    : ($caixa !== self::c($t->diferenca) ? 'diferença '.Dinheiro::reais($t->diferenca).', no caixa '.Dinheiro::reais($caixa, true) : null);
+
+                return $problema ? self::item('Troca da venda '.self::codigo($t->numero).": {$problema}") : null;
+            })->filter()->values();
+    }
+
     private static function itensDaNota(): Collection
     {
         $itens = DB::table('nota_itens')->groupBy('nota_fiscal_id')
@@ -221,6 +242,7 @@ final class Conferencia
         'produtos' => ['PRODUTO_CRIADO', 'peça'],
         'clientes' => ['CLIENTE_CRIADA', 'cliente'],
         'trocas_fornecedor' => ['TROCA_FORNECEDOR_LANCADA', 'troca com o fornecedor'],
+        'trocas_cliente' => ['TROCA_CLIENTE_LANCADA', 'troca com a cliente'],
     ];
 
     private static function auditoriaFaltando(): Collection

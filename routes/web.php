@@ -43,6 +43,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/vendas/{venda}/apagar', [VendaController::class, 'apagar'])->name('vendas.apagar');
     Route::post('/vendas/{venda}/vencimentos', [VendaController::class, 'vencimentos'])->name('vendas.vencimentos');
     Route::post('/vendas/itens/{item}/peca', [VendaController::class, 'ligarPeca'])->name('vendas.ligar-peca');
+    Route::post('/vendas/itens/{item}/troca', [VendaController::class, 'trocar'])->name('vendas.trocas.store');
+    Route::post('/vendas/trocas/{troca}/desfazer', [VendaController::class, 'desfazerTroca'])->name('vendas.trocas.desfazer');
 
     Route::get('/receber', [ReceberController::class, 'index'])->name('receber.index');
     Route::post('/receber/{parcela}', [ReceberController::class, 'baixa'])->name('receber.baixa');
