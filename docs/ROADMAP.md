@@ -1,13 +1,13 @@
 # Roadmap: gestao-comercio
 
-Atualizado em 03/12/2026.
+Atualizado em 04/12/2026.
 
 ## Onde estamos
 
 G1, A1 e as correções da auditoria de segurança concluídas. Agora as **melhorias pedidas pela loja** (E1 a E5),
 feitas aqui primeiro, com dados fictícios, e depois portadas para o app da loja real. Etapa **E1 · Conferência dos
-registros** concluída (PR #6, 03/12/2026); **E2 · Peça avulsa** em andamento. A G2 e as seguintes ficam depois das
-melhorias.
+registros** (PR #6) e **E2 · Peça avulsa** (PR #7) concluídas; **E3 · Troca com o fornecedor** em andamento. A G2 e as
+seguintes ficam depois das melhorias.
 
 ## Etapas
 
@@ -18,8 +18,8 @@ Cada etapa é uma branch `etapa/…`, com PR, CI verde e merge feito pelo dono d
 | G1 | Base limpa: código sem dados reais, marca fictícia, papéis genéricos, dados iniciais de exemplo, CI e licença | ✅ |
 | A1 | Abertura pública: varredura, histórico novo, README "em construção", CONTRIBUTING, SECURITY, templates, Gitleaks e actions por SHA | ✅ |
 | E1 | Conferência dos registros: `loja:conferir` (toda madrugada), tela em Configurações e revisão fluxo a fluxo | ✅ |
-| E2 | Peça avulsa: entrada de peça sem nota fiscal (nota interna AV-001…), com o mesmo cálculo de estoque e custo | 🔄 em andamento |
-| E3 | Troca com o fornecedor: a peça de uma nota volta ao fornecedor e outra entra no lugar dela, ligada à mesma nota | ⏳ |
+| E2 | Peça avulsa: entrada de peça sem nota fiscal (nota interna AV-001…), com o mesmo cálculo de estoque e custo | ✅ |
+| E3 | Troca com o fornecedor: a peça de uma nota volta ao fornecedor e outra entra no lugar dela, ligada à mesma nota | 🔄 em andamento |
 | E4 | Troca com a cliente: a peça devolvida volta ao estoque, a nova sai, e a diferença de preço é acertada na hora no caixa | ⏳ |
 | E5 | Importar nota fiscal pelo XML da NF-e, com conferência antes de lançar | ⏳ |
 | G2 | Dados de demonstração: seeders (clientes, peças, 6 meses de vendas, crediário com atraso, caixa, metas, campanha) e `demo:recriar` | ⏳ |
@@ -103,7 +103,22 @@ Sem achado crítico ou alto. Corrigidos os médios e baixos:
       "Peça avulsa AV-001" e, no fornecedor, "Avulsa AV-001"
 - [x] Testes em `tests/Feature/Loja/PecaAvulsaTest.php` (serviço, triggers e tela, 7 testes)
 - [x] Suíte completa verde localmente: 246 testes e 1 pulado de propósito (53 s), Pint e build
-- [ ] PR da E2 e CI verde
+- [x] PR #7 com CI verde, mergeado em 04/12/2026 (antes, o PR #8 atualizou o Laravel para a 13.45: alerta CVE-2026-142610
+      barrava a auditoria da CI)
+
+### E3 · Troca com o fornecedor
+
+- [x] Migration `create_trocas_fornecedor`: nota, peça que voltou (precisa estar na nota), peça que entrou,
+      quantidade, custo e data. Triggers: validação, autor, auditoria (lançada/desfeita), anti-DELETE, troca imutável
+      (desfazer = estornar com motivo) e `notas_fiscais_bu_troca`, que não deixa apagar nota com troca ativa
+- [x] Estoque conta a troca (sai a que voltou, entra a nova); custo e "parada" consideram a data da troca
+- [x] `Notas::trocar`: só peça da nota, no máximo o que veio nela menos o já trocado e o que ainda está no estoque;
+      peça nova cadastrada na hora; custo = custo líquido da que voltou; caixa não muda
+- [x] `Notas::desfazerTroca`: só com a peça nova ainda no estoque; a devolvida volta
+- [x] Conferência cobra a auditoria de criação das trocas
+- [x] Tela: em Notas e ajustes, "Trocar peça com o fornecedor" em cada nota, a lista das trocas e "Desfazer troca"
+- [x] Testes em `tests/Feature/Loja/TrocaFornecedorTest.php` (serviço, cascata, triggers e tela)
+- [ ] PR da E3 e CI verde
 
 ### Sugestões de melhoria (a decidir)
 
@@ -135,6 +150,7 @@ Sem achado crítico ou alto. Corrigidos os médios e baixos:
 | Troca com o fornecedor: a peça sai do estoque e outra entra no lugar, ligada à mesma nota, sem mexer no caixa | 03/12/2026 |
 | Importar nota: pelo XML da NF-e (sem biblioteca nova); PDF só se algum fornecedor não mandar XML | 03/12/2026 |
 | Conferência: só admin vê a tela; o detalhe nunca leva nome de cliente | 03/12/2026 |
+| Troca com o fornecedor: tabela própria `trocas_fornecedor` (a nota não muda), a peça nova herda o custo líquido da que voltou, e trava em cascata (nota com troca ativa não é apagada; desfazer só com a peça nova no estoque) | 04/12/2026 |
 | Peça avulsa: coluna `avulsa` em `notas_fiscais` (validada no banco), fornecedor opcional ("Compra avulsa") e numeração AV-001 única para a loja, sem reaproveitar número de avulsa cancelada | 03/12/2026 |
 
 ## A determinar
@@ -165,3 +181,4 @@ Sem achado crítico ou alto. Corrigidos os médios e baixos:
 |---|---|---|
 | 03/12/2026 | E1 concluída e mergeada (PR #6, CI verde: 239 testes, 1 pulado). Sugestões 7 e 8 | E2 · Peça avulsa |
 | 03/12/2026 | E2 pronta para PR: decisões da peça avulsa, migration, serviço, tela e testes; suíte verde | PR da E2 |
+| 04/12/2026 | E2 mergeada (PR #7); Laravel 13.45 (PR #8). E3 iniciada: decisões, tabela, serviço, tela e testes | PR da E3 |

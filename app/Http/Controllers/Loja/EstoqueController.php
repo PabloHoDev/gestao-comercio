@@ -8,6 +8,7 @@ use App\Models\Loja\Conta;
 use App\Models\Loja\Fornecedor;
 use App\Models\Loja\NotaFiscal;
 use App\Models\Loja\Produto;
+use App\Models\Loja\TrocaFornecedor;
 use App\Services\Loja\Estoque;
 use App\Services\Loja\Fotos;
 use App\Services\Loja\Notas;
@@ -109,7 +110,8 @@ class EstoqueController extends Base
     public function notas(): View
     {
         return view('loja.estoque.notas', [
-            'notas' => NotaFiscal::query()->with(['fornecedor', 'itens.produto'])->orderByDesc('emissao')->orderByDesc('created_at')->get(),
+            'hoje' => Dinheiro::hoje(), 'tipos' => Notas::TIPOS,
+            'notas' => NotaFiscal::query()->with(['fornecedor', 'itens.produto', 'trocas.saiu', 'trocas.entrou'])->orderByDesc('emissao')->orderByDesc('created_at')->get(),
             'ajustes' => AjusteEstoque::query()->with('produto')->whereNull('estornado_em')->orderByDesc('data')->orderByDesc('created_at')->limit(40)->get(),
         ]);
     }
@@ -227,6 +229,34 @@ class EstoqueController extends Base
         $d = $request->validate(['motivo' => ['required', 'string', 'max:300']], [], ['motivo' => 'motivo']);
 
         return $this->tentar(fn () => Notas::cancelar($nota, $d['motivo']), "{$nota->rotulo()} apagada.", fn () => redirect()->route('estoque.notas'));
+    }
+
+    /** Troca com o fornecedor: a peça da nota volta e outra entra no lugar, com o custo da que voltou (sem caixa). */
+    public function trocar(Request $request, NotaFiscal $nota): RedirectResponse
+    {
+        $d = $request->validate([
+            'produto_saiu_id' => ['required', 'uuid'],
+            'quantidade' => ['required', 'integer', 'between:1,999'],
+            'codigo' => ['required', 'string', 'max:30'],
+            'descricao' => ['nullable', 'string', 'max:200'],
+            'tipo' => ['nullable', Rule::in(array_keys(Notas::TIPOS))],
+            'preco_pix' => self::valor(false),
+            'data' => ['required', 'date_format:Y-m-d'],
+            'observacao' => ['nullable', 'string', 'max:500'],
+        ], [], ['produto_saiu_id' => 'peça que volta', 'codigo' => 'código da peça que entra', 'descricao' => 'descrição',
+            'preco_pix' => 'preço no Pix', 'observacao' => 'observação']);
+        $d['preco_pix'] = self::centavos($d['preco_pix'] ?? null);
+
+        return $this->tentar(fn () => Notas::trocar($nota, $d), 'Troca lançada. A peça nova já está no estoque.',
+            fn () => redirect()->route('estoque.notas'));
+    }
+
+    public function desfazerTroca(Request $request, TrocaFornecedor $troca): RedirectResponse
+    {
+        $d = $request->validate(['motivo' => ['required', 'string', 'max:300']], [], ['motivo' => 'motivo']);
+
+        return $this->tentar(fn () => Notas::desfazerTroca($troca, $d['motivo']), 'Troca desfeita. A peça devolvida voltou ao estoque.',
+            fn () => redirect()->route('estoque.notas'));
     }
 
     public function ajustar(Request $request): RedirectResponse
