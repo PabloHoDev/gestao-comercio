@@ -3,7 +3,7 @@
         'name' => 'crowstack/gestao-comercio',
         'pretty_version' => 'dev-main',
         'version' => 'dev-main',
-        'reference' => 'f3a9396dbf94a08f544e15c53fa4559d14147c7d',
+        'reference' => '40a775c4e77ddec8f23af0d70442af2bf6685805',
         'type' => 'project',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -31,7 +31,7 @@
         'crowstack/gestao-comercio' => array(
             'pretty_version' => 'dev-main',
             'version' => 'dev-main',
-            'reference' => 'f3a9396dbf94a08f544e15c53fa4559d14147c7d',
+            'reference' => '40a775c4e77ddec8f23af0d70442af2bf6685805',
             'type' => 'project',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),
