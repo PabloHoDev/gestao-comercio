@@ -74,7 +74,7 @@
             @forelse ($historico->notas as $n)
                 @if ($loop->first) <ul class="divide-y divide-linha rounded-md border border-linha bg-superficie text-sm"> @endif
                 <li @class(['flex justify-between gap-3 px-4 py-2.5', 'opacity-60' => $n->cancelada_em])>
-                    <span>NF {{ $n->numero }} · {{ Dinheiro::data($n->emissao) }} · paga {{ $n->paga_por === 'dono' ? 'pelo dono' : 'pela loja' }}{{ $n->cancelada_em ? ' · apagada' : '' }}</span>
+                    <span>{{ $n->avulsa ? 'Avulsa' : 'NF' }} {{ $n->numero }} · {{ Dinheiro::data($n->emissao) }} · paga {{ $n->paga_por === 'dono' ? 'pelo dono' : 'pela loja' }}{{ $n->cancelada_em ? ' · apagada' : '' }}</span>
                     <span class="tabular-nums">{{ Dinheiro::reais($n->valor) }}</span>
                 </li>
                 @if ($loop->last) </ul> @endif

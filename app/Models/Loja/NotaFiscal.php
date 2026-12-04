@@ -15,15 +15,22 @@ class NotaFiscal extends Model
     protected $table = 'notas_fiscais';
 
     /** Colunas que os serviços gravam. id, criado_por e cancelamento/estorno ficam de fora (o servidor usa forceFill). */
-    protected $fillable = ['numero', 'fornecedor_id', 'emissao', 'valor', 'forma_pagamento', 'paga_por', 'observacao'];
+    protected $fillable = ['numero', 'avulsa', 'fornecedor_id', 'emissao', 'valor', 'forma_pagamento', 'paga_por', 'observacao'];
 
     protected function casts(): array
     {
         return [
+            'avulsa' => 'boolean',
             'emissao' => 'date:Y-m-d',
             'valor' => 'decimal:2',
             'cancelada_em' => 'datetime',
         ];
+    }
+
+    /** Como a nota aparece nas telas: "Nota 123" ou "Peça avulsa AV-001". */
+    public function rotulo(): string
+    {
+        return ($this->avulsa ? 'Peça avulsa ' : 'Nota ').$this->numero;
     }
 
     public function fornecedor(): BelongsTo

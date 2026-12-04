@@ -15,6 +15,7 @@ use Throwable;
 
 /**
  * Entrada de mercadoria e correções do estoque:
+ * - peça avulsa (sem nota fiscal): nota interna AV-001…, numerada pelo sistema, com o mesmo estoque, custo e caixa;
  * - nota fiscal com as peças (código novo = peça nova; código que já existe = mais unidades da mesma peça);
  * - paga pela loja: a saída "📦 Compra de mercadoria (NF)" entra no caixa junto; paga pelo dono: investimento dele;
  * - "Apagar" a nota = cancelar com motivo (sai do estoque e do caixa), desde que nenhuma peça dela já tenha saído;
@@ -26,6 +27,9 @@ final class Notas
         'conjuntos' => 'Conjuntos', 'aneis' => 'Anéis', 'pingentes' => 'Pingentes', 'tornozeleiras' => 'Tornozeleiras',
         'correntes' => 'Correntes', 'piercings' => 'Piercings', 'bolsas' => 'Bolsas', 'outros' => 'Outros'];
 
+    /** Fornecedor usado na peça avulsa quando ninguém é informado. */
+    public const FORNECEDOR_AVULSO = 'Compra avulsa';
+
     public const MOTIVOS_AJUSTE = ['vendida_sem_registro' => 'Vendida sem registro', 'devolucao' => 'Devolução ao fornecedor',
         'perda' => 'Perda ou defeito', 'brinde' => 'Brinde'];
 
@@ -36,22 +40,73 @@ final class Notas
      */
     public static function lancar(array $d): NotaFiscal
     {
+        if (preg_match('/^AV-/i', trim($d['numero']))) {
+            throw new Recusa('Número AV- é só da peça avulsa: use o número da nota do fornecedor.');
+        }
+
+        return self::gravar($d, avulsa: false);
+    }
+
+    /**
+     * Peça avulsa: entrada sem nota fiscal, registrada como nota interna AV-001, AV-002… (o sistema numera).
+     * Fornecedor opcional (vazio = "Compra avulsa"); o valor é a soma das peças (quantidade × custo − desconto).
+     * Estoque, custo, caixa e "Apagar" funcionam como na nota fiscal.
+     *
+     * @param  array{fornecedor?: ?string, emissao: string, paga_por: string, forma_pagamento?: ?string,
+     *     conta_id?: ?string, observacao?: ?string,
+     *     itens: list<array{codigo: string, descricao?: ?string, tipo?: ?string, quantidade: int, custo: int, desconto?: int, preco_pix?: ?int}>}  $d
+     */
+    public static function lancarAvulsa(array $d): NotaFiscal
+    {
+        $d['fornecedor'] = filled($d['fornecedor'] ?? null) ? $d['fornecedor'] : self::FORNECEDOR_AVULSO;
+        $d['valor'] = (int) collect(self::itensPreenchidos($d))
+            ->sum(fn ($i) => max(1, (int) $i['quantidade']) * (int) $i['custo'] - (int) ($i['desconto'] ?? 0));
+
+        return self::gravar($d, avulsa: true);
+    }
+
+    /**
+     * Próximo número de peça avulsa (AV-001…), uma sequência para a loja inteira; avulsa cancelada não libera o número.
+     * Chamar dentro da transação: trava as avulsas (índice avulsa+numero) até o fim, e duas entradas ao mesmo tempo
+     * não pegam o mesmo número.
+     */
+    public static function proximoAvulso(): string
+    {
+        $ultimo = (int) DB::table('notas_fiscais')->where('avulsa', true)->lockForUpdate()
+            ->selectRaw('MAX(CAST(SUBSTRING(numero, 4) AS UNSIGNED)) as n')->value('n');
+
+        return 'AV-'.str_pad((string) ($ultimo + 1), 3, '0', STR_PAD_LEFT);
+    }
+
+    /** @return list<array<string, mixed>> as linhas com código (linha vazia do formulário fica de fora) */
+    private static function itensPreenchidos(array $d): array
+    {
+        return array_values(array_filter($d['itens'] ?? [], fn ($i) => filled($i['codigo'] ?? null)));
+    }
+
+    private static function gravar(array $d, bool $avulsa): NotaFiscal
+    {
         try {
-            return DB::transaction(function () use ($d) {
-                $itens = array_values(array_filter($d['itens'] ?? [], fn ($i) => filled($i['codigo'] ?? null)));
+            return DB::transaction(function () use ($d, $avulsa) {
+                $itens = self::itensPreenchidos($d);
                 if ($itens === []) {
-                    throw new Recusa('Coloque pelo menos uma peça na nota.');
+                    throw new Recusa($avulsa ? 'Coloque pelo menos uma peça.' : 'Coloque pelo menos uma peça na nota.');
                 }
                 $nomeFornecedor = preg_replace('/\s+/', ' ', trim($d['fornecedor']));
                 $fornecedor = Fornecedor::query()->where('nome', $nomeFornecedor)->first()
                     ?? Fornecedor::create(['nome' => $nomeFornecedor, 'tipo' => 'pecas']);
 
-                if (NotaFiscal::query()->where('fornecedor_id', $fornecedor->id)->where('numero', trim($d['numero']))->whereNull('cancelada_em')->exists()) {
-                    throw new Recusa("A nota {$d['numero']} deste fornecedor já foi lançada.");
+                if ($avulsa) {
+                    $numero = self::proximoAvulso();
+                } else {
+                    $numero = trim($d['numero']);
+                    if (NotaFiscal::query()->where('fornecedor_id', $fornecedor->id)->where('numero', $numero)->whereNull('cancelada_em')->exists()) {
+                        throw new Recusa("A nota {$numero} deste fornecedor já foi lançada.");
+                    }
                 }
 
                 $nota = NotaFiscal::create([
-                    'numero' => trim($d['numero']), 'fornecedor_id' => $fornecedor->id, 'emissao' => $d['emissao'],
+                    'numero' => $numero, 'avulsa' => $avulsa, 'fornecedor_id' => $fornecedor->id, 'emissao' => $d['emissao'],
                     'valor' => Dinheiro::decimal((int) $d['valor']), 'forma_pagamento' => $d['forma_pagamento'] ?? null,
                     'paga_por' => $d['paga_por'], 'observacao' => $d['observacao'] ?? null,
                 ]);
@@ -60,7 +115,7 @@ final class Notas
                 foreach ($itens as $i) {
                     $codigo = trim($i['codigo']);
                     if (isset($vistos[$codigo])) {
-                        throw new Recusa("O código {$codigo} aparece duas vezes na nota: some as quantidades numa linha só.");
+                        throw new Recusa("O código {$codigo} aparece duas vezes: some as quantidades numa linha só.");
                     }
                     $vistos[$codigo] = true;
 
@@ -80,7 +135,7 @@ final class Notas
 
                 if ($d['paga_por'] === 'loja') {
                     LancamentoCaixa::create([
-                        'data' => $d['emissao'], 'descricao' => "Nota {$nota->numero} · {$fornecedor->nome}",
+                        'data' => $d['emissao'], 'descricao' => "{$nota->rotulo()} · {$fornecedor->nome}",
                         'categoria_id' => CategoriaCaixa::query()->where('nome', 'like', '%Compra de mercadoria%')->value('id'),
                         'valor' => Dinheiro::decimal((int) $d['valor']), 'situacao' => 'pago',
                         'conta_id' => $d['conta_id'] ?? Vendas::contaPadrao('pix'), 'forma' => 'outro',

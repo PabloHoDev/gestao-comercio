@@ -75,6 +75,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/estoque/notas', [EstoqueController::class, 'notas'])->name('estoque.notas');
     Route::get('/estoque/notas/nova', [EstoqueController::class, 'novaNota'])->name('estoque.notas.create');
     Route::post('/estoque/notas', [EstoqueController::class, 'salvarNota'])->name('estoque.notas.store');
+    Route::get('/estoque/avulsa/nova', [EstoqueController::class, 'novaAvulsa'])->name('estoque.avulsa.create');
+    Route::post('/estoque/avulsa', [EstoqueController::class, 'salvarAvulsa'])->name('estoque.avulsa.store');
     Route::post('/estoque/notas/{nota}/apagar', [EstoqueController::class, 'apagarNota'])->name('estoque.notas.apagar');
     Route::post('/estoque/ajustes', [EstoqueController::class, 'ajustar'])->name('estoque.ajustes.store');
     Route::post('/estoque/ajustes/{ajuste}/apagar', [EstoqueController::class, 'apagarAjuste'])->name('estoque.ajustes.apagar');

@@ -1,14 +1,17 @@
-{{-- Notas fiscais (com "Apagar") e os últimos ajustes de estoque (com "Apagar"). --}}
+{{-- Notas fiscais e peças avulsas (com "Apagar") e os últimos ajustes de estoque (com "Apagar"). --}}
 <x-painel titulo="Notas e ajustes" aba="estoque" :voltar="route('estoque.index')">
-    <a href="{{ route('estoque.notas.create') }}" class="self-start rounded-md bg-primaria px-4 py-2.5 text-sm font-semibold text-white hover:opacity-90">+ Nota fiscal</a>
+    <div class="flex flex-wrap gap-2">
+        <a href="{{ route('estoque.notas.create') }}" class="rounded-md bg-primaria px-4 py-2.5 text-sm font-semibold text-white hover:opacity-90">+ Nota fiscal</a>
+        <a href="{{ route('estoque.avulsa.create') }}" class="rounded-md border border-primaria px-4 py-2.5 text-sm font-semibold text-primaria hover:opacity-90">+ Peça avulsa (sem nota)</a>
+    </div>
 
     <section class="flex flex-col gap-2">
-        <h2 class="font-serif text-xl text-titulo">Notas fiscais</h2>
+        <h2 class="font-serif text-xl text-titulo">Notas fiscais e peças avulsas</h2>
         <ul class="flex flex-col gap-2">
             @forelse ($notas as $n)
                 <li @class(['flex flex-col gap-1 rounded-md border border-linha bg-superficie px-4 py-3', 'opacity-60' => $n->cancelada_em])>
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                        <span class="font-semibold text-titulo">Nota {{ $n->numero }} · {{ $n->fornecedor->nome }}</span>
+                        <span class="font-semibold text-titulo">{{ $n->rotulo() }} · {{ $n->fornecedor->nome }}</span>
                         <span @class(['tabular-nums', 'line-through' => $n->cancelada_em])>{{ Dinheiro::reais($n->valor) }}</span>
                     </div>
                     <p class="text-sm text-suave">{{ Dinheiro::data($n->emissao->toDateString()) }} · {{ $n->itens->sum('quantidade') }} peça(s) ·
@@ -24,7 +27,7 @@
                     @if ($n->cancelada_em)
                         <span class="text-xs text-suave">Apagada: {{ $n->motivo_cancelamento }}</span>
                     @else
-                        <x-apagar :acao="route('estoque.notas.apagar', $n)" rotulo="Apagar nota" aviso="As peças desta nota saem do estoque (só se nenhuma já tiver sido vendida)." />
+                        <x-apagar :acao="route('estoque.notas.apagar', $n)" :rotulo="$n->avulsa ? 'Apagar peça avulsa' : 'Apagar nota'" aviso="As peças desta nota saem do estoque (só se nenhuma já tiver sido vendida)." />
                     @endif
                 </li>
             @empty

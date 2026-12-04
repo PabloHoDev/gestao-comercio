@@ -117,7 +117,7 @@ final class Fornecedores
     {
         return (object) [
             'notas' => DB::table('notas_fiscais')->where('fornecedor_id', $f->id)->orderByDesc('emissao')
-                ->get(['id', 'numero', 'emissao', 'valor', 'paga_por', 'cancelada_em']),
+                ->get(['id', 'numero', 'avulsa', 'emissao', 'valor', 'paga_por', 'cancelada_em']),
             'lancamentos' => DB::table('lancamentos_caixa as l')->join('categorias_caixa as c', 'c.id', '=', 'l.categoria_id')
                 ->where('l.fornecedor_id', $f->id)->whereNull('l.nota_fiscal_id')->orderByDesc('l.data')
                 ->get(['l.data', 'l.descricao', 'l.valor', 'l.situacao', 'l.estornado_em', 'c.nome as categoria']),
