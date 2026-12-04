@@ -6,6 +6,7 @@ use App\Services\Loja\Notas;
 use App\Services\Loja\Painel;
 use App\Services\Loja\Precos;
 use App\Services\Loja\Vendas;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\BancoDeTestes;
 use Tests\Support\Loja;
@@ -76,6 +77,7 @@ it('meta automática: média dos 3 meses anteriores com venda + 8%, para cima em
 });
 
 it('o dono define a meta do mês, inclusive de dezembro, e volta ao automático', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-11-29 15:00', 'America/Sao_Paulo'));
     vendaEm('2026-11-10', preco: 30000);
     $this->actingAs(Pessoas::dono());
 
@@ -85,6 +87,20 @@ it('o dono define a meta do mês, inclusive de dezembro, e volta ao automático'
 
     $this->post('/metas/automatica', ['mes' => '2026-12']);
     expect(Metas::doMes('2026-12', $meses, '2026-11-29')->meta)->toBe(35000); // 300 × 1,1 = 330 → R$ 350
+});
+
+it('mês que já passou não muda a meta: nem nova, nem volta ao automático', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-11-20 15:00', 'America/Sao_Paulo'));
+    vendaEm('2026-10-10', preco: 30000);
+    Metas::definir('2026-11', 100000, null); // a meta que novembro teve
+    $this->travelTo(CarbonImmutable::parse('2026-12-04 15:00', 'America/Sao_Paulo'));
+    $this->actingAs(Pessoas::dono());
+
+    $this->post('/metas', ['mes' => '2026-11', 'valor' => '9.000,00'])->assertSessionHasErrors('geral');
+    $this->post('/metas/automatica', ['mes' => '2026-11'])->assertSessionHasErrors('geral');
+
+    $nov = DB::table('metas_mensais')->where('mes', '2026-11-01')->first();
+    expect((float) $nov->valor)->toBe(1000.0)->and((bool) $nov->ativa)->toBeTrue();
 });
 
 it('lucro: custo real com peça; margem média sem peça (aproximado)', function () {
