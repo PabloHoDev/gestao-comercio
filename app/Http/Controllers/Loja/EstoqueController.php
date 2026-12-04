@@ -13,6 +13,7 @@ use App\Services\Loja\Fotos;
 use App\Services\Loja\Notas;
 use App\Services\Loja\Pecas;
 use App\Services\Loja\Precos;
+use App\Services\Loja\Recusa;
 use App\Support\Dinheiro;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,7 +22,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
-/** Estoque: peças com saldo e preços, notas fiscais (lançar e "Apagar") e ajustes (vendida sem registro, devolução…). */
+/** Estoque: peças com saldo e preços, notas fiscais e peças avulsas (lançar e "Apagar") e ajustes (vendida sem registro, devolução…). */
 class EstoqueController extends Base
 {
     public function index(Request $request): View
@@ -115,7 +116,20 @@ class EstoqueController extends Base
 
     public function novaNota(): View
     {
+        return $this->formularioNota(avulsa: false);
+    }
+
+    /** Peça avulsa: o mesmo formulário, sem número nem valor (o sistema numera AV-001… e soma as peças). */
+    public function novaAvulsa(): View
+    {
+        return $this->formularioNota(avulsa: true);
+    }
+
+    private function formularioNota(bool $avulsa): View
+    {
         return view('loja.estoque.nota', [
+            'avulsa' => $avulsa,
+            'proximoAvulso' => $avulsa ? Notas::proximoAvulso() : null,
             'hoje' => Dinheiro::hoje(),
             'fornecedores' => Fornecedor::query()->orderBy('nome')->pluck('nome'),
             'produtos' => Produto::query()->orderBy('codigo')->get(['codigo', 'descricao', 'tipo']),
@@ -128,8 +142,44 @@ class EstoqueController extends Base
         $d = $request->validate([
             'fornecedor' => ['required', 'string', 'max:150'],
             'numero' => ['required', 'string', 'max:30'],
-            'emissao' => ['required', 'date_format:Y-m-d'],
             'valor' => self::valor(),
+            ...self::regrasDaEntrada(),
+        ], [], ['fornecedor' => 'fornecedor', 'numero' => 'número da nota', 'emissao' => 'emissão', 'valor' => 'valor da nota', 'paga_por' => 'quem pagou']);
+
+        if (($itens = self::itensDaEntrada($d)) instanceof RedirectResponse) {
+            return $itens;
+        }
+
+        return $this->tentar(fn () => Notas::lancar([
+            ...self::dadosDaEntrada($d, $itens), 'numero' => $d['numero'], 'valor' => self::centavos($d['valor']),
+        ]), 'Nota lançada. As peças já estão no estoque.', fn () => redirect()->route('estoque.notas'));
+    }
+
+    public function salvarAvulsa(Request $request): RedirectResponse
+    {
+        $d = $request->validate([
+            'fornecedor' => ['nullable', 'string', 'max:150'],
+            ...self::regrasDaEntrada(),
+        ], [], ['fornecedor' => 'comprada de', 'emissao' => 'data da compra', 'paga_por' => 'quem pagou']);
+
+        if (($itens = self::itensDaEntrada($d)) instanceof RedirectResponse) {
+            return $itens;
+        }
+
+        try {
+            $nota = Notas::lancarAvulsa(self::dadosDaEntrada($d, $itens));
+        } catch (Recusa $e) {
+            return back()->withInput()->withErrors(['geral' => $e->getMessage()]);
+        }
+
+        return redirect()->route('estoque.notas')->with('status', "Peça avulsa {$nota->numero} lançada. As peças já estão no estoque.");
+    }
+
+    /** Regras comuns à nota fiscal e à peça avulsa (quem pagou, conta e as peças). */
+    private static function regrasDaEntrada(): array
+    {
+        return [
+            'emissao' => ['required', 'date_format:Y-m-d'],
             'paga_por' => ['required', Rule::in(['dono', 'loja'])],
             'forma_pagamento' => ['nullable', 'string', 'max:60'],
             'conta_id' => ['nullable', 'uuid', 'exists:contas,id'],
@@ -142,17 +192,26 @@ class EstoqueController extends Base
             'itens.*.custo' => self::valor(false),
             'itens.*.desconto' => self::valor(false),
             'itens.*.preco_pix' => self::valor(false),
-        ], [], ['fornecedor' => 'fornecedor', 'numero' => 'número da nota', 'emissao' => 'emissão', 'valor' => 'valor da nota', 'paga_por' => 'quem pagou']);
+        ];
+    }
 
+    /** @return list<array<string, mixed>>|RedirectResponse as linhas com código, ou a volta ao formulário se faltar custo */
+    private static function itensDaEntrada(array $d): array|RedirectResponse
+    {
         $itens = array_values(array_filter($d['itens'], fn ($i) => filled($i['codigo'] ?? null)));
-        foreach ($itens as $k => $i) {
+        foreach ($itens as $i) {
             if (self::centavos($i['custo'] ?? null) === null) {
                 return back()->withInput()->withErrors(['geral' => 'Informe o custo unitário da peça '.$i['codigo'].'.']);
             }
         }
 
-        return $this->tentar(fn () => Notas::lancar([
-            'fornecedor' => $d['fornecedor'], 'numero' => $d['numero'], 'emissao' => $d['emissao'], 'valor' => self::centavos($d['valor']),
+        return $itens;
+    }
+
+    private static function dadosDaEntrada(array $d, array $itens): array
+    {
+        return [
+            'fornecedor' => $d['fornecedor'] ?? null, 'emissao' => $d['emissao'],
             'paga_por' => $d['paga_por'], 'forma_pagamento' => $d['forma_pagamento'] ?? null, 'conta_id' => $d['conta_id'] ?? null,
             'observacao' => $d['observacao'] ?? null,
             'itens' => array_map(fn ($i) => [
@@ -160,14 +219,14 @@ class EstoqueController extends Base
                 'quantidade' => (int) ($i['quantidade'] ?? 1), 'custo' => self::centavos($i['custo']),
                 'desconto' => self::centavos($i['desconto'] ?? null) ?? 0, 'preco_pix' => self::centavos($i['preco_pix'] ?? null),
             ], $itens),
-        ]), 'Nota lançada. As peças já estão no estoque.', fn () => redirect()->route('estoque.notas'));
+        ];
     }
 
     public function apagarNota(Request $request, NotaFiscal $nota): RedirectResponse
     {
         $d = $request->validate(['motivo' => ['required', 'string', 'max:300']], [], ['motivo' => 'motivo']);
 
-        return $this->tentar(fn () => Notas::cancelar($nota, $d['motivo']), "Nota {$nota->numero} apagada.", fn () => redirect()->route('estoque.notas'));
+        return $this->tentar(fn () => Notas::cancelar($nota, $d['motivo']), "{$nota->rotulo()} apagada.", fn () => redirect()->route('estoque.notas'));
     }
 
     public function ajustar(Request $request): RedirectResponse
