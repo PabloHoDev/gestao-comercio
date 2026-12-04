@@ -9,6 +9,7 @@ use App\Models\Loja\LancamentoCaixa;
 use App\Models\Loja\NotaFiscal;
 use App\Models\Loja\NotaItem;
 use App\Models\Loja\Produto;
+use App\Models\Loja\TrocaFornecedor;
 use App\Support\Dinheiro;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -18,7 +19,9 @@ use Throwable;
  * - peça avulsa (sem nota fiscal): nota interna AV-001…, numerada pelo sistema, com o mesmo estoque, custo e caixa;
  * - nota fiscal com as peças (código novo = peça nova; código que já existe = mais unidades da mesma peça);
  * - paga pela loja: a saída "📦 Compra de mercadoria (NF)" entra no caixa junto; paga pelo dono: investimento dele;
- * - "Apagar" a nota = cancelar com motivo (sai do estoque e do caixa), desde que nenhuma peça dela já tenha saído;
+ * - "Apagar" a nota = cancelar com motivo (sai do estoque e do caixa), desde que nenhuma peça dela já tenha saído
+ *   e que ela não tenha troca com o fornecedor ativa;
+ * - troca com o fornecedor: a peça da nota volta e outra entra no lugar, com o custo dela, sem mexer no caixa;
  * - ajuste: vendida sem registro, devolução, perda ou brinde (nunca mexer na quantidade da nota).
  */
 final class Notas
@@ -163,6 +166,9 @@ final class Notas
                 // e o saldo conferido abaixo não muda até o fim.
                 $nota = NotaFiscal::query()->lockForUpdate()->findOrFail($nota->id);
                 $nota->load('itens.produto');
+                if ($nota->trocas()->whereNull('estornado_em')->exists()) {
+                    throw new Recusa('Esta nota tem troca com o fornecedor. Desfaça a troca antes de apagar a nota.');
+                }
                 Produto::query()->whereIn('id', $nota->itens->pluck('produto_id'))->lockForUpdate()->get();
                 $saldos = Estoque::pecas($nota->itens->pluck('produto_id')->all());
                 foreach ($nota->itens as $item) {
@@ -174,6 +180,89 @@ final class Notas
                     $l->forceFill(['estornado_em' => now(), 'motivo_estorno' => 'Nota apagada: '.$motivo])->save();
                 }
                 $nota->forceFill(['cancelada_em' => now(), 'motivo_cancelamento' => $motivo])->save();
+            });
+        } catch (Throwable $e) {
+            throw Recusa::doBanco($e);
+        }
+    }
+
+    /**
+     * Troca com o fornecedor: a peça da nota volta e outra entra no lugar, ligada à mesma nota, sem mexer no caixa.
+     * A peça nova herda o custo líquido da que voltou (o desta nota); código novo = peça nova (descrição e tipo).
+     * Só troca o que ainda está no estoque e no máximo o que veio na nota menos o que já foi trocado dela.
+     *
+     * @param  array{produto_saiu_id: string, quantidade: int, codigo: string, descricao?: ?string, tipo?: ?string,
+     *     preco_pix?: ?int, data: string, observacao?: ?string}  $d
+     */
+    public static function trocar(NotaFiscal $nota, array $d): TrocaFornecedor
+    {
+        try {
+            return DB::transaction(function () use ($nota, $d) {
+                $nota = NotaFiscal::query()->lockForUpdate()->findOrFail($nota->id);
+                if ($nota->cancelada_em) {
+                    throw new Recusa('Esta nota foi apagada: não dá para trocar peça dela.');
+                }
+                $item = NotaItem::query()->where('nota_fiscal_id', $nota->id)->where('produto_id', $d['produto_saiu_id'])->first()
+                    ?? throw new Recusa('Escolha uma peça desta nota.');
+                $saiu = Produto::query()->lockForUpdate()->findOrFail($item->produto_id);
+                $qtd = max(1, (int) $d['quantidade']);
+
+                $jaTrocada = (int) TrocaFornecedor::query()->where('nota_fiscal_id', $nota->id)
+                    ->where('produto_saiu_id', $saiu->id)->whereNull('estornado_em')->sum('quantidade');
+                if ($qtd > $item->quantidade - $jaTrocada) {
+                    $resta = max(0, $item->quantidade - $jaTrocada);
+                    throw new Recusa("Da peça {$saiu->codigo}, esta nota só tem {$resta} unidade(s) para trocar.");
+                }
+                if (Estoque::saldo($saiu->id) < $qtd) {
+                    throw new Recusa("A peça {$saiu->codigo} não tem {$qtd} unidade(s) no estoque para voltar ao fornecedor.");
+                }
+
+                $codigo = trim((string) $d['codigo']);
+                if ($codigo === '') {
+                    throw new Recusa('Informe o código da peça que entra no lugar.');
+                }
+                $entrou = Produto::query()->where('codigo', $codigo)->first();
+                if (! $entrou) {
+                    if (blank($d['descricao'] ?? null) || ! isset(self::TIPOS[$d['tipo'] ?? ''])) {
+                        throw new Recusa("Peça nova {$codigo}: informe a descrição e o tipo.");
+                    }
+                    $entrou = Produto::create(['codigo' => $codigo, 'descricao' => trim($d['descricao']), 'tipo' => $d['tipo'],
+                        'preco_pix_manual' => isset($d['preco_pix']) ? Dinheiro::decimal((int) $d['preco_pix']) : null]);
+                }
+                if ($entrou->id === $saiu->id) {
+                    throw new Recusa('A peça que entra precisa ser outra, não a mesma que volta.');
+                }
+
+                // Custo líquido da peça que voltou, nesta nota: (quantidade × unitário − desconto) ÷ quantidade.
+                $custo = (int) round(((int) round($item->quantidade * $item->custo_unitario * 100) - (int) round($item->desconto * 100))
+                    / max(1, $item->quantidade));
+
+                return TrocaFornecedor::create([
+                    'nota_fiscal_id' => $nota->id, 'produto_saiu_id' => $saiu->id, 'produto_entrou_id' => $entrou->id,
+                    'quantidade' => $qtd, 'custo_unitario' => Dinheiro::decimal($custo), 'data' => $d['data'],
+                    'observacao' => $d['observacao'] ?? null,
+                ]);
+            });
+        } catch (Throwable $e) {
+            throw Recusa::doBanco($e);
+        }
+    }
+
+    /** Desfazer a troca: a peça devolvida volta ao estoque e a nova sai, desde que a nova ainda esteja no estoque. */
+    public static function desfazerTroca(TrocaFornecedor $troca, string $motivo): void
+    {
+        $motivo = trim($motivo);
+        if ($motivo === '') {
+            throw new Recusa('Diga por que a troca está sendo desfeita.');
+        }
+        try {
+            DB::transaction(function () use ($troca, $motivo) {
+                $troca = TrocaFornecedor::query()->lockForUpdate()->findOrFail($troca->id);
+                $entrou = Produto::query()->lockForUpdate()->findOrFail($troca->produto_entrou_id);
+                if (Estoque::saldo($entrou->id) < $troca->quantidade) {
+                    throw new Recusa("A peça {$entrou->codigo} que entrou na troca já saiu do estoque. Apague a venda ou o ajuste antes.");
+                }
+                $troca->forceFill(['estornado_em' => now(), 'motivo_estorno' => $motivo])->save();
             });
         } catch (Throwable $e) {
             throw Recusa::doBanco($e);

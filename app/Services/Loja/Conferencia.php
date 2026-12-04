@@ -52,7 +52,7 @@ final class Conferencia
             self::verificacao('conta_negativa', 'Contas sem saldo negativo', 'atencao',
                 'Saldo negativo costuma ser aporte ou saldo inicial que não foi lançado.', self::contaNegativa()),
             self::verificacao('auditoria', 'Todo registro tem a auditoria de criação', 'erro',
-                'Cada venda, pagamento, nota, lançamento, peça e cliente tem o evento de criação na auditoria (gravado pelo banco).', self::auditoriaFaltando()),
+                'Cada venda, pagamento, nota, lançamento, peça, cliente e troca com o fornecedor tem o evento de criação na auditoria (gravado pelo banco).', self::auditoriaFaltando()),
         ];
     }
 
@@ -220,6 +220,7 @@ final class Conferencia
         'lancamentos_caixa' => ['LANCAMENTO_CRIADO', 'lançamento do caixa'],
         'produtos' => ['PRODUTO_CRIADO', 'peça'],
         'clientes' => ['CLIENTE_CRIADA', 'cliente'],
+        'trocas_fornecedor' => ['TROCA_FORNECEDOR_LANCADA', 'troca com o fornecedor'],
     ];
 
     private static function auditoriaFaltando(): Collection
