@@ -12,6 +12,7 @@ use App\Models\Loja\TrocaFornecedor;
 use App\Services\Loja\Estoque;
 use App\Services\Loja\Fotos;
 use App\Services\Loja\Notas;
+use App\Services\Loja\NotaXml;
 use App\Services\Loja\Pecas;
 use App\Services\Loja\Precos;
 use App\Services\Loja\Recusa;
@@ -139,10 +140,37 @@ class EstoqueController extends Base
         ]);
     }
 
+    /** Importar nota pelo XML da NF-e: escolher o arquivo. */
+    public function importarNota(): View
+    {
+        return view('loja.estoque.importar');
+    }
+
+    /** Lê o XML e abre o formulário da nota preenchido para conferir (nada é gravado; o XML não é guardado). */
+    public function lerXml(Request $request): RedirectResponse
+    {
+        $request->validate(['xml' => ['required', 'file', 'max:1024', 'extensions:xml']], [], ['xml' => 'arquivo XML']);
+
+        try {
+            $nota = NotaXml::ler((string) file_get_contents($request->file('xml')->getRealPath()));
+        } catch (Recusa $e) {
+            return back()->withErrors(['xml' => $e->getMessage()]);
+        }
+        $reais = fn (int $c) => number_format($c / 100, 2, ',', '.');
+
+        return redirect()->route('estoque.notas.create')->withInput([
+            'fornecedor' => $nota['fornecedor'], 'cnpj' => $nota['cnpj'], 'numero' => $nota['numero'], 'emissao' => $nota['emissao'],
+            'valor' => $reais($nota['valor']), 'paga_por' => 'dono',
+            'itens' => array_map(fn ($i) => ['codigo' => $i['codigo'], 'descricao' => $i['descricao'], 'tipo' => '',
+                'quantidade' => $i['quantidade'], 'custo' => $reais($i['custo']), 'desconto' => $i['desconto'] ? $reais($i['desconto']) : ''], $nota['itens']),
+        ])->with('importacao', $nota['avisos']);
+    }
+
     public function salvarNota(Request $request): RedirectResponse
     {
         $d = $request->validate([
             'fornecedor' => ['required', 'string', 'max:150'],
+            'cnpj' => ['nullable', 'string', 'max:20'],
             'numero' => ['required', 'string', 'max:30'],
             'valor' => self::valor(),
             ...self::regrasDaEntrada(),
@@ -153,7 +181,7 @@ class EstoqueController extends Base
         }
 
         return $this->tentar(fn () => Notas::lancar([
-            ...self::dadosDaEntrada($d, $itens), 'numero' => $d['numero'], 'valor' => self::centavos($d['valor']),
+            ...self::dadosDaEntrada($d, $itens), 'numero' => $d['numero'], 'valor' => self::centavos($d['valor']), 'cnpj' => $d['cnpj'] ?? null,
         ]), 'Nota lançada. As peças já estão no estoque.', fn () => redirect()->route('estoque.notas'));
     }
 

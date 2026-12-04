@@ -6,8 +6,8 @@ Atualizado em 04/12/2026.
 
 G1, A1 e as correções da auditoria de segurança concluídas. Agora as **melhorias pedidas pela loja** (E1 a E5),
 feitas aqui primeiro, com dados fictícios, e depois portadas para o app da loja real. Etapa **E1 · Conferência dos
-registros** (PR #6), **E2 · Peça avulsa** (PR #7) e **E3 · Troca com o fornecedor** (PR #9) concluídas; **E4 · Troca com
-a cliente** em andamento. A G2 e as seguintes ficam depois das melhorias.
+registros** (PR #6), **E2 · Peça avulsa** (PR #7), **E3 · Troca com o fornecedor** (PR #9) e **E4 · Troca com a cliente**
+(PR #10) concluídas; **E5 · Importar nota pelo XML** em andamento, a última das melhorias. A G2 e as seguintes vêm depois.
 
 ## Etapas
 
@@ -20,8 +20,8 @@ Cada etapa é uma branch `etapa/…`, com PR, CI verde e merge feito pelo dono d
 | E1 | Conferência dos registros: `loja:conferir` (toda madrugada), tela em Configurações e revisão fluxo a fluxo | ✅ |
 | E2 | Peça avulsa: entrada de peça sem nota fiscal (nota interna AV-001…), com o mesmo cálculo de estoque e custo | ✅ |
 | E3 | Troca com o fornecedor: a peça de uma nota volta ao fornecedor e outra entra no lugar dela, ligada à mesma nota | ✅ |
-| E4 | Troca com a cliente: a peça devolvida volta ao estoque, a nova sai, e a diferença de preço é acertada na hora no caixa | 🔄 em andamento |
-| E5 | Importar nota fiscal pelo XML da NF-e, com conferência antes de lançar | ⏳ |
+| E4 | Troca com a cliente: a peça devolvida volta ao estoque, a nova sai, e a diferença de preço é acertada na hora no caixa | ✅ |
+| E5 | Importar nota fiscal pelo XML da NF-e, com conferência antes de lançar | 🔄 em andamento |
 | G2 | Dados de demonstração: seeders (clientes, peças, 6 meses de vendas, crediário com atraso, caixa, metas, campanha) e `demo:recriar` | ⏳ |
 | G3 | Modo demonstração: "Entrar na demonstração", faixa de dados fictícios, limites, cron noturno | ⏳ |
 | G4 | Qualidade: testes de ponta a ponta (nova venda, dar baixa), acessibilidade, 360 px, prints | ⏳ |
@@ -136,7 +136,23 @@ Sem achado crítico ou alto. Corrigidos os médios e baixos:
 - [x] Tela da venda: "Trocar esta peça" em cada peça (código com lista das peças disponíveis) e "Trocas com a cliente"
       com "Desfazer troca"
 - [x] Testes em `tests/Feature/Loja/TrocaClienteTest.php` (diferença +, − e zero, cartão, recusas, cascata, triggers e tela)
-- [ ] PR da E4 e CI verde
+- [x] PR #10 com CI verde, mergeado em 04/12/2026
+
+### E5 · Importar nota pelo XML da NF-e
+
+- [x] `NotaXml::ler`: lê número, emissão, emitente (nome e CNPJ), valor (vNF) e as peças (cProd, xProd, quantidade
+      inteira, vUnCom e vDesc) com DOM do PHP, sem biblioteca nova; recusa DOCTYPE (entidades externas) e não acessa a
+      rede; avisa fornecedor novo, arredondamento do preço unitário e diferença entre o valor da nota e as peças (frete)
+- [x] Valores do XML lidos com ponto decimal e até 10 casas (`NotaXml::centavos`), sem confundir com milhar
+- [x] Tela "Importar nota (XML)": envia o arquivo (até 1 MB), e a nota abre preenchida no formulário de sempre para
+      conferir os códigos (cProd, editável) e escolher o tipo das peças novas. Nada é gravado só por ler; o XML não é
+      guardado
+- [x] Fornecedor pelo CNPJ: achado pelo CNPJ (mesmo com outro nome), senão pelo nome (e passa a ter o CNPJ), senão
+      cadastrado com nome e CNPJ ao lançar
+- [x] Testes em `tests/Feature/Loja/NotaXmlTest.php` com uma NF-e fictícia (`tests/Fixtures/nfe-exemplo.xml`)
+- [x] Telas da E2 à E5 abertas no navegador em 360 px (celular) e 1280 px (computador): nenhuma estoura a largura e não há
+      erro no console (04/12/2026)
+- [ ] PR da E5 e CI verde
 
 ### Sugestões de melhoria (a decidir)
 
@@ -168,6 +184,7 @@ Sem achado crítico ou alto. Corrigidos os médios e baixos:
 | Troca com o fornecedor: a peça sai do estoque e outra entra no lugar, ligada à mesma nota, sem mexer no caixa | 03/12/2026 |
 | Importar nota: pelo XML da NF-e (sem biblioteca nova); PDF só se algum fornecedor não mandar XML | 03/12/2026 |
 | Conferência: só admin vê a tela; o detalhe nunca leva nome de cliente | 03/12/2026 |
+| Importar nota pelo XML: código da peça = cProd (editável na conferência), fornecedor pelo CNPJ e XML não guardado | 04/12/2026 |
 | Troca com a cliente: tabela `trocas_cliente` e a diferença como lançamento do caixa ligado à troca, em 2 categorias novas; peça nova pelo preço do dia (regra, mesma tabela Pix/cartão da venda); trava em cascata (venda com troca ativa não é apagada; desfazer só com a devolvida no estoque) | 04/12/2026 |
 | Troca com o fornecedor: tabela própria `trocas_fornecedor` (a nota não muda), a peça nova herda o custo líquido da que voltou, e trava em cascata (nota com troca ativa não é apagada; desfazer só com a peça nova no estoque) | 04/12/2026 |
 | Peça avulsa: coluna `avulsa` em `notas_fiscais` (validada no banco), fornecedor opcional ("Compra avulsa") e numeração AV-001 única para a loja, sem reaproveitar número de avulsa cancelada | 03/12/2026 |
@@ -209,3 +226,4 @@ Sem achado crítico ou alto. Corrigidos os médios e baixos:
 | 03/12/2026 | E2 pronta para PR: decisões da peça avulsa, migration, serviço, tela e testes; suíte verde | PR da E2 |
 | 04/12/2026 | E2 mergeada (PR #7); Laravel 13.45 (PR #8). E3 iniciada: decisões, tabela, serviço, tela e testes | PR da E3 |
 | 04/12/2026 | E3 mergeada (PR #9). E4 iniciada: decisões, tabela, caixa, serviço, conferência, tela e testes | PR da E4 |
+| 04/12/2026 | E4 mergeada (PR #10). E5 iniciada: leitura do XML, tela de importação, fornecedor pelo CNPJ, testes e telas conferidas no celular e no computador | PR da E5; depois, G2 |

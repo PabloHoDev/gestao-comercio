@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- NF-e fictícia para os testes (E5): fornecedor, CNPJs (dígitos válidos), chave e valores inventados. -->
+<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00">
+  <NFe xmlns="http://www.portalfiscal.inf.br/nfe">
+    <infNFe Id="NFe35261190765432000186550010000045211000045210" versao="4.00">
+      <ide>
+        <cUF>35</cUF>
+        <natOp>VENDA DE MERCADORIA</natOp>
+        <mod>55</mod>
+        <serie>1</serie>
+        <nNF>4521</nNF>
+        <dhEmi>2026-11-28T10:15:00-03:00</dhEmi>
+        <tpNF>1</tpNF>
+      </ide>
+      <emit>
+        <CNPJ>90765432000186</CNPJ>
+        <xNome>FORNECEDOR EXEMPLO DE BIJUTERIAS LTDA</xNome>
+        <xFant>Bijuterias Exemplo</xFant>
+      </emit>
+      <dest>
+        <CNPJ>80654321000149</CNPJ>
+        <xNome>ATELIE LUME</xNome>
+      </dest>
+      <det nItem="1">
+        <prod>
+          <cProd>BR-1001</cProd>
+          <xProd>BRINCO ARGOLA DOURADA</xProd>
+          <NCM>71171900</NCM>
+          <uCom>UN</uCom>
+          <qCom>2.0000</qCom>
+          <vUnCom>25.0000000000</vUnCom>
+          <vProd>50.00</vProd>
+          <vDesc>5.00</vDesc>
+        </prod>
+      </det>
+      <det nItem="2">
+        <prod>
+          <cProd>CL-2002</cProd>
+          <xProd>COLAR PONTO DE LUZ</xProd>
+          <NCM>71171900</NCM>
+          <uCom>UN</uCom>
+          <qCom>1.0000</qCom>
+          <vUnCom>48.9000000000</vUnCom>
+          <vProd>48.90</vProd>
+        </prod>
+      </det>
+      <det nItem="3">
+        <prod>
+          <cProd>AN-3003</cProd>
+          <xProd>ANEL SOLITARIO</xProd>
+          <NCM>71171900</NCM>
+          <uCom>UN</uCom>
+          <qCom>3.0000</qCom>
+          <vUnCom>15.3333333333</vUnCom>
+          <vProd>46.00</vProd>
+        </prod>
+      </det>
+      <total>
+        <ICMSTot>
+          <vProd>144.90</vProd>
+          <vFrete>12.00</vFrete>
+          <vDesc>5.00</vDesc>
+          <vNF>151.90</vNF>
+        </ICMSTot>
+      </total>
+    </infNFe>
+  </NFe>
+</nfeProc>
