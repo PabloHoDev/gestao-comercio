@@ -20,8 +20,17 @@
                 <x-aviso>{{ $message }}</x-aviso>
             @enderror
 
+            {{-- Modo demonstração: quem visita entra numa loja fictícia, sem cadastro. --}}
+            @if ($demonstracao)
+                <form method="POST" action="{{ route('entrar.demonstracao') }}" class="flex flex-col gap-2">
+                    @csrf
+                    <button type="submit" class="rounded-md bg-primaria px-4 py-3.5 text-base font-semibold text-white hover:opacity-90">Entrar na demonstração</button>
+                    <p class="text-center text-xs text-suave">Sem cadastro. Os dados são fictícios e voltam ao original toda madrugada.</p>
+                </form>
+            @endif
+
             @if ($senhaLigada)
-                <form method="POST" action="{{ route('entrar') }}" class="flex flex-col gap-4" novalidate>
+                <form method="POST" action="{{ route('entrar') }}" @class(['flex flex-col gap-4', 'border-t border-linha pt-5' => $demonstracao]) novalidate>
                     @csrf
                     <x-campo nome="email" rotulo="E-mail" tipo="email" autocomplete="username" inputmode="email" required />
                     {{-- Senha com o "olho" para ver o que foi digitado (componente senhaVisivel). --}}
@@ -69,7 +78,13 @@
                 </form>
             @endif
 
-            <p class="border-t border-linha pt-4 text-center text-xs text-suave">Acesso só para a equipe da loja. Problemas para entrar? Fale com quem administra o sistema.</p>
+            <p class="border-t border-linha pt-4 text-center text-xs text-suave">
+                @if ($demonstracao)
+                    E-mail e senha são da equipe da loja. Para conhecer o app, use o botão acima.
+                @else
+                    Acesso só para a equipe da loja. Problemas para entrar? Fale com quem administra o sistema.
+                @endif
+            </p>
         </section>
     </main>
 </x-base>

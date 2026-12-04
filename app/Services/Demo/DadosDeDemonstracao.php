@@ -8,6 +8,7 @@ use App\Models\Loja\Fornecedor;
 use App\Models\Loja\Parcela;
 use App\Models\Loja\Produto;
 use App\Models\Loja\Venda;
+use App\Models\User;
 use App\Services\Loja\Caixa;
 use App\Services\Loja\Fornecedores;
 use App\Services\Loja\Lancamentos;
@@ -17,9 +18,11 @@ use App\Services\Loja\Notas;
 use App\Services\Loja\Precos;
 use App\Services\Loja\Recebimentos;
 use App\Services\Loja\Vendas;
+use App\Support\Demo;
 use App\Support\Dinheiro;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Random\Engine\Mt19937;
 use Random\Randomizer;
 
@@ -99,6 +102,7 @@ final class DadosDeDemonstracao
         Precos::esquecer();
 
         return DB::transaction(function () use ($demo) {
+            self::pessoa();
             $demo->fornecedores();
             $demo->aporteInicial();
             $demo->mesAMes();
@@ -110,6 +114,20 @@ final class DadosDeDemonstracao
 
             return $demo->resumo();
         });
+    }
+
+    /** Quem entra pelo botão "Entrar na demonstração": admin, para ver tudo; a senha é sorteada e ninguém a usa. */
+    public static function pessoa(): User
+    {
+        $pessoa = User::query()->where('email', Demo::EMAIL)->first();
+        if ($pessoa) {
+            return $pessoa;
+        }
+        $pessoa = (new User)->forceFill(['name' => Demo::NOME, 'email' => Demo::EMAIL, 'role' => User::PAPEL_ADMIN,
+            'password' => Str::password(40), 'must_change_password' => false]);
+        $pessoa->save();
+
+        return $pessoa;
     }
 
     private function fornecedores(): void

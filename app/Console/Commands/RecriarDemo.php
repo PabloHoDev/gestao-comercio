@@ -9,7 +9,8 @@ use Illuminate\Console\Command;
  * Apaga o banco e grava a loja fictícia de demonstração (seis meses até hoje).
  *
  * Duas travas: só roda com LOJA_DEMO=true no .env, e com APP_ENV=production pede --force.
- * As pessoas também são apagadas: depois, crie quem entra com loja:criar-usuario.
+ * As pessoas também são apagadas; a da demonstração volta junto (entrada pelo botão "Entrar na demonstração").
+ * Agendado toda madrugada às 04:00 quando LOJA_DEMO=true (routes/console.php).
  */
 class RecriarDemo extends Command
 {
@@ -39,7 +40,7 @@ class RecriarDemo extends Command
         $this->info('Gravando a loja de demonstração…');
         $resumo = DadosDeDemonstracao::semear();
         $this->table(['Tabela', 'Registros'], collect($resumo)->map(fn ($n, $t) => [$t, $n])->values()->all());
-        $this->info('Pronto. As pessoas foram apagadas junto: crie quem entra com php artisan loja:criar-usuario.');
+        $this->info('Pronto. Entre pelo botão "Entrar na demonstração" (as outras pessoas foram apagadas junto).');
 
         return self::SUCCESS;
     }

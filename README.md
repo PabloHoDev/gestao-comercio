@@ -105,7 +105,9 @@ php artisan serve                  # http://127.0.0.1:8000
 ```
 
 Para ver o app com seis meses de uma loja fictícia: `LOJA_DEMO=true` no `.env` e `php artisan demo:recriar`.
-O comando **apaga o banco** e grava a demonstração; depois, crie a pessoa de novo com `loja:criar-usuario`.
+O comando **apaga o banco** e grava a demonstração. Com `LOJA_DEMO=true`, a tela de login ganha o botão
+"Entrar na demonstração", uma faixa avisa que os dados são fictícios e algumas ações ficam bloqueadas (trocar a
+senha, enviar foto, mudar premissas e taxas). No servidor, os dados voltam ao original toda madrugada.
 
 ## Testes
 

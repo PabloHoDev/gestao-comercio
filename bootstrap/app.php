@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\CabecalhosDeSeguranca;
+use App\Http\Middleware\ModoDemonstracao;
 use App\Http\Middleware\RegistraAutor;
 use App\Http\Middleware\SessaoValida;
 use Illuminate\Foundation\Application;
@@ -15,7 +16,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->web(append: [CabecalhosDeSeguranca::class, RegistraAutor::class, SessaoValida::class]);
+        $middleware->web(append: [CabecalhosDeSeguranca::class, RegistraAutor::class, SessaoValida::class, ModoDemonstracao::class]);
         $middleware->redirectGuestsTo(fn () => route('entrar.form'));
         $middleware->redirectUsersTo(fn () => route('inicio'));
     })
