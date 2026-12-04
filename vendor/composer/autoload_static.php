@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInit551519e2742f6014c43ccfdaee1c1756
+class ComposerStaticInit3039db8f0e3b1ddb922fca477084e371
 {
     public static $files = array (
         '6e3fae29631ef280660b3cdad06f25a8' => __DIR__ . '/..' . '/symfony/deprecation-contracts/function.php',
@@ -1798,6 +1798,7 @@ class ComposerStaticInit551519e2742f6014c43ccfdaee1c1756
         'Illuminate\\Foundation\\Cloud\\ExceptionReporter' => __DIR__ . '/..' . '/laravel/framework/src/Illuminate/Foundation/Cloud/ExceptionReporter.php',
         'Illuminate\\Foundation\\Cloud\\FailedJobProvider' => __DIR__ . '/..' . '/laravel/framework/src/Illuminate/Foundation/Cloud/FailedJobProvider.php',
         'Illuminate\\Foundation\\Cloud\\JsonFormatter' => __DIR__ . '/..' . '/laravel/framework/src/Illuminate/Foundation/Cloud/JsonFormatter.php',
+        'Illuminate\\Foundation\\Cloud\\LineFormatter' => __DIR__ . '/..' . '/laravel/framework/src/Illuminate/Foundation/Cloud/LineFormatter.php',
         'Illuminate\\Foundation\\Cloud\\ManagedQueueNotFoundException' => __DIR__ . '/..' . '/laravel/framework/src/Illuminate/Foundation/Cloud/ManagedQueueNotFoundException.php',
         'Illuminate\\Foundation\\Cloud\\Queue' => __DIR__ . '/..' . '/laravel/framework/src/Illuminate/Foundation/Cloud/Queue.php',
         'Illuminate\\Foundation\\Cloud\\QueueConnector' => __DIR__ . '/..' . '/laravel/framework/src/Illuminate/Foundation/Cloud/QueueConnector.php',
@@ -1905,6 +1906,7 @@ class ComposerStaticInit551519e2742f6014c43ccfdaee1c1756
         'Illuminate\\Foundation\\Http\\Attributes\\RedirectTo' => __DIR__ . '/..' . '/laravel/framework/src/Illuminate/Foundation/Http/Attributes/RedirectTo.php',
         'Illuminate\\Foundation\\Http\\Attributes\\RedirectToRoute' => __DIR__ . '/..' . '/laravel/framework/src/Illuminate/Foundation/Http/Attributes/RedirectToRoute.php',
         'Illuminate\\Foundation\\Http\\Attributes\\StopOnFirstFailure' => __DIR__ . '/..' . '/laravel/framework/src/Illuminate/Foundation/Http/Attributes/StopOnFirstFailure.php',
+        'Illuminate\\Foundation\\Http\\Concerns\\InteractsWithModels' => __DIR__ . '/..' . '/laravel/framework/src/Illuminate/Foundation/Http/Concerns/InteractsWithModels.php',
         'Illuminate\\Foundation\\Http\\Events\\RequestHandled' => __DIR__ . '/..' . '/laravel/framework/src/Illuminate/Foundation/Http/Events/RequestHandled.php',
         'Illuminate\\Foundation\\Http\\FormRequest' => __DIR__ . '/..' . '/laravel/framework/src/Illuminate/Foundation/Http/FormRequest.php',
         'Illuminate\\Foundation\\Http\\HealthCheck' => __DIR__ . '/..' . '/laravel/framework/src/Illuminate/Foundation/Http/HealthCheck.php',
@@ -2550,6 +2552,8 @@ class ComposerStaticInit551519e2742f6014c43ccfdaee1c1756
         'Illuminate\\Testing\\Concerns\\TestCaches' => __DIR__ . '/..' . '/laravel/framework/src/Illuminate/Testing/Concerns/TestCaches.php',
         'Illuminate\\Testing\\Concerns\\TestDatabases' => __DIR__ . '/..' . '/laravel/framework/src/Illuminate/Testing/Concerns/TestDatabases.php',
         'Illuminate\\Testing\\Concerns\\TestViews' => __DIR__ . '/..' . '/laravel/framework/src/Illuminate/Testing/Concerns/TestViews.php',
+        'Illuminate\\Testing\\Console\\FakeBufferedOutput' => __DIR__ . '/..' . '/laravel/framework/src/Illuminate/Testing/Console/FakeBufferedOutput.php',
+        'Illuminate\\Testing\\Console\\FakeOutputStyle' => __DIR__ . '/..' . '/laravel/framework/src/Illuminate/Testing/Console/FakeOutputStyle.php',
         'Illuminate\\Testing\\Constraints\\ArraySubset' => __DIR__ . '/..' . '/laravel/framework/src/Illuminate/Testing/Constraints/ArraySubset.php',
         'Illuminate\\Testing\\Constraints\\CountInDatabase' => __DIR__ . '/..' . '/laravel/framework/src/Illuminate/Testing/Constraints/CountInDatabase.php',
         'Illuminate\\Testing\\Constraints\\HasInDatabase' => __DIR__ . '/..' . '/laravel/framework/src/Illuminate/Testing/Constraints/HasInDatabase.php',
@@ -6160,9 +6164,9 @@ class ComposerStaticInit551519e2742f6014c43ccfdaee1c1756
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInit551519e2742f6014c43ccfdaee1c1756::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInit551519e2742f6014c43ccfdaee1c1756::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInit551519e2742f6014c43ccfdaee1c1756::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInit3039db8f0e3b1ddb922fca477084e371::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInit3039db8f0e3b1ddb922fca477084e371::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInit3039db8f0e3b1ddb922fca477084e371::$classMap;
 
         }, null, ClassLoader::class);
     }
