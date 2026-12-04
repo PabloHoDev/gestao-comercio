@@ -66,6 +66,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/configuracoes', [ConfiguracaoController::class, 'index'])->name('configuracoes');
     Route::put('/configuracoes/premissas', [ConfiguracaoController::class, 'premissas'])->name('configuracoes.premissas');
     Route::post('/configuracoes/taxas', [ConfiguracaoController::class, 'taxas'])->name('configuracoes.taxas');
+    Route::get('/configuracoes/conferencia', [ConfiguracaoController::class, 'conferencia'])->name('configuracoes.conferencia');
 
     Route::get('/estoque', [EstoqueController::class, 'index'])->name('estoque.index');
     Route::put('/estoque/pecas/{produto}', [EstoqueController::class, 'editarPeca'])->name('estoque.pecas.update');

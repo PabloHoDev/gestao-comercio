@@ -4,8 +4,9 @@ Atualizado em 03/12/2026.
 
 ## Onde estamos
 
-G1 concluída. Ajuste **A1 · Abertura pública** em revisão: o repositório abre como projeto em construção, com
-histórico novo (sem o plano interno), README final, documentos padrão e Gitleaks na CI. Próximo passo: G2.
+G1, A1 e as correções da auditoria de segurança concluídas. Agora as **melhorias pedidas pela loja** (E1 a E5),
+feitas aqui primeiro, com dados fictícios, e depois portadas para o app da loja real. Etapa **E1 · Conferência dos
+registros** em revisão. A G2 e as seguintes ficam depois das melhorias.
 
 ## Etapas
 
@@ -14,7 +15,12 @@ Cada etapa é uma branch `etapa/…`, com PR, CI verde e merge feito pelo dono d
 | # | Etapa | Status |
 |---|---|---|
 | G1 | Base limpa: código sem dados reais, marca fictícia, papéis genéricos, dados iniciais de exemplo, CI e licença | ✅ |
-| A1 | Abertura pública: varredura, histórico novo, README "em construção", CONTRIBUTING, SECURITY, templates, Gitleaks e actions por SHA | 🔄 em revisão |
+| A1 | Abertura pública: varredura, histórico novo, README "em construção", CONTRIBUTING, SECURITY, templates, Gitleaks e actions por SHA | ✅ |
+| E1 | Conferência dos registros: `loja:conferir` (toda madrugada), tela em Configurações e revisão fluxo a fluxo | 🔄 em revisão |
+| E2 | Peça avulsa: entrada de peça sem nota fiscal (nota interna AV-001…), com o mesmo cálculo de estoque e custo | ⏳ |
+| E3 | Troca com o fornecedor: a peça de uma nota volta ao fornecedor e outra entra no lugar dela, ligada à mesma nota | ⏳ |
+| E4 | Troca com a cliente: a peça devolvida volta ao estoque, a nova sai, e a diferença de preço é acertada na hora no caixa | ⏳ |
+| E5 | Importar nota fiscal pelo XML da NF-e, com conferência antes de lançar | ⏳ |
 | G2 | Dados de demonstração: seeders (clientes, peças, 6 meses de vendas, crediário com atraso, caixa, metas, campanha) e `demo:recriar` | ⏳ |
 | G3 | Modo demonstração: "Entrar na demonstração", faixa de dados fictícios, limites, cron noturno | ⏳ |
 | G4 | Qualidade: testes de ponta a ponta (nova venda, dar baixa), acessibilidade, 360 px, prints | ⏳ |
@@ -69,6 +75,31 @@ Sem achado crítico ou alto. Corrigidos os médios e baixos:
 - [ ] Mantido de propósito: o `.htaccess` aceita `X-Forwarded-Proto` (proxy da hospedagem; sem ele, laço de redirecionamento)
 - [ ] A conferir no cPanel (G6): raiz do subdomínio em `public/` e `.env` de produção
 
+### E1 · Conferência dos registros
+
+- [x] `App\Services\Loja\Conferencia`: 12 verificações só de leitura, com gravidade (erro ou atenção) e link para
+      corrigir; o detalhe leva só códigos (V001, nota, peça), nunca nome de cliente
+  - erro: parcelas × valor da venda, peças × valor bruto, venda sem peça ou parcela, recebido a mais, venda apagada
+    com algo ativo, taxa da maquininha de pagamento apagado, estoque negativo, nota × saída no caixa, auditoria de
+    criação faltando
+  - atenção: pagamento sem venda, peças × valor da nota, conta com saldo negativo
+- [x] Comando `loja:conferir`: falha (código 1) com erro; no log só as contagens. Agendado para 03:30 (Brasília)
+- [x] Tela "Conferência dos registros" em Configurações (só admin)
+- [x] Revisão fluxo a fluxo: cruzadas as 27 rotas que gravam com os testes. Cinco ações só eram testadas pelo
+      serviço (pagar e apagar lançamento, lançar e apagar ajuste, apagar pagamento); agora o dia da loja inteiro é
+      testado pela tela, conferindo gravação, autor (`criado_por`), auditoria e a conferência no fim
+- [x] Testes: o cenário completo não gera alarme falso; cada verificação pega o defeito dela
+- [ ] No servidor (G6 e app da loja real): cron do cPanel com `php artisan schedule:run` a cada minuto
+
+### Sugestões de melhoria (a decidir)
+
+1. Backup automático do banco (cron noturno, cópia fora do servidor). O mais importante para a loja real.
+2. Contagem do estoque pelo celular: confere a peça física contra o sistema e gera os ajustes.
+3. Lista "cobrar hoje", com as mensagens do WhatsApp prontas, em ordem de atraso.
+4. Fechamento do mês para o contador: vendido, recebido, lucro, despesas e estoque.
+5. Reposição: tipos e peças que mais vendem com pouco saldo.
+6. Vitrine ligada à gestão (G7).
+
 ## Determinado
 
 | Decisão | Data |
@@ -82,6 +113,11 @@ Sem achado crítico ou alto. Corrigidos os médios e baixos:
 | Repositório público desde já, como projeto em construção, depois da varredura da A1 | 03/12/2026 |
 | Histórico recriado do zero: o plano interno estava em todos os commits e no PR da G1 | 03/12/2026 |
 | README mantém "roda em produção numa loja real", sem nome da loja (com o ok da dona) | 03/12/2026 |
+| Melhorias da loja feitas aqui primeiro e depois portadas para o app real | 03/12/2026 |
+| Troca com a cliente: diferença acertada na hora (entra ou sai do caixa); a venda original não muda | 03/12/2026 |
+| Troca com o fornecedor: a peça sai do estoque e outra entra no lugar, ligada à mesma nota, sem mexer no caixa | 03/12/2026 |
+| Importar nota: pelo XML da NF-e (sem biblioteca nova); PDF só se algum fornecedor não mandar XML | 03/12/2026 |
+| Conferência: só admin vê a tela; o detalhe nunca leva nome de cliente | 03/12/2026 |
 
 ## A determinar
 

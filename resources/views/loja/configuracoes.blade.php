@@ -31,6 +31,7 @@
         <p class="text-xs uppercase tracking-[0.2em] text-ouro-texto">Configurações</p>
         <h1 class="font-serif text-3xl text-titulo">Premissas e taxas</h1>
         <p class="text-sm text-suave">Só quem administra o sistema vê esta tela. Toda mudança fica na auditoria. Preço, lucro e meta mudam na hora em todas as telas.</p>
+        <a href="{{ route('configuracoes.conferencia') }}" class="mt-2 inline-block text-sm font-semibold text-primaria underline underline-offset-4">Conferência dos registros →</a>
     </section>
 
     <form method="POST" action="{{ route('configuracoes.premissas') }}" class="flex flex-col gap-4">
