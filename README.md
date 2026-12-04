@@ -151,8 +151,8 @@ Desenvolvido em etapas curtas, cada uma numa branch própria com Pull Request e 
 roadmap é atualizado no mesmo PR que fecha cada etapa. O projeto teve apoio
 de IA (Claude Code); as regras do repositório para quem programa, gente ou IA, estão no `CLAUDE.md`.
 
-Faz parte do portfólio da [CrowStack](https://crowstack.com.br). A vitrine online que se conecta a esta gestão
-está em [`vitrine-loja`](https://github.com/PabloHoDev/vitrine-loja).
+Faz parte do portfólio da [CrowStack](https://crowstack.com.br). Esta é a gestão da loja fictícia Ateliê Lume; o site
+da mesma loja (uma vitrine estática, sem backend) está em [`vitrine-loja`](https://github.com/PabloHoDev/vitrine-loja).
 
 ## Licença
 

@@ -124,7 +124,7 @@ final class DadosDeDemonstracao
             return $pessoa;
         }
         $pessoa = (new User)->forceFill(['name' => Demo::NOME, 'email' => Demo::EMAIL, 'role' => User::PAPEL_ADMIN,
-            'password' => Str::password(40), 'must_change_password' => false]);
+            'password' => Str::password(40), 'must_change_password' => false, 'active' => true]);
         $pessoa->save();
 
         return $pessoa;
