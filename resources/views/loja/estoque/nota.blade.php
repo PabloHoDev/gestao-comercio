@@ -12,6 +12,21 @@
 
     <form method="POST" action="{{ $avulsa ? route('estoque.avulsa.store') : route('estoque.notas.store') }}" class="flex flex-col gap-5" x-data="novaNota" novalidate>
         @csrf
+        @if (! $avulsa && old('cnpj'))
+            <input type="hidden" name="cnpj" value="{{ old('cnpj') }}">
+        @endif
+        @if (! $avulsa && session('importacao') !== null)
+            <div class="flex flex-col gap-1 rounded-md border border-linha bg-superficie px-4 py-3 text-sm text-texto" role="status">
+                <p><strong>Nota lida do XML.</strong> Confira os códigos (vieram do fornecedor), escolha o tipo das peças novas e lance.</p>
+                @if (session('importacao'))
+                    <ul class="list-disc pl-5 text-suave">
+                        @foreach (session('importacao') as $aviso)
+                            <li>{{ $aviso }}</li>
+                        @endforeach
+                    </ul>
+                @endif
+            </div>
+        @endif
         @if ($avulsa)
             <p class="rounded-md border border-linha bg-superficie px-4 py-3 text-sm text-texto">
                 Para peça comprada sem nota fiscal. Ela entra no estoque como uma nota interna, com o número

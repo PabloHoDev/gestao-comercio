@@ -61,6 +61,7 @@ return array(
     'App\\Services\\Loja\\Lancamentos' => $baseDir . '/app/Services/Loja/Lancamentos.php',
     'App\\Services\\Loja\\Maquininhas' => $baseDir . '/app/Services/Loja/Maquininhas.php',
     'App\\Services\\Loja\\Metas' => $baseDir . '/app/Services/Loja/Metas.php',
+    'App\\Services\\Loja\\NotaXml' => $baseDir . '/app/Services/Loja/NotaXml.php',
     'App\\Services\\Loja\\Notas' => $baseDir . '/app/Services/Loja/Notas.php',
     'App\\Services\\Loja\\Painel' => $baseDir . '/app/Services/Loja/Painel.php',
     'App\\Services\\Loja\\Pecas' => $baseDir . '/app/Services/Loja/Pecas.php',

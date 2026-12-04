@@ -567,6 +567,7 @@ class ComposerStaticInit3039db8f0e3b1ddb922fca477084e371
         'App\\Services\\Loja\\Lancamentos' => __DIR__ . '/../..' . '/app/Services/Loja/Lancamentos.php',
         'App\\Services\\Loja\\Maquininhas' => __DIR__ . '/../..' . '/app/Services/Loja/Maquininhas.php',
         'App\\Services\\Loja\\Metas' => __DIR__ . '/../..' . '/app/Services/Loja/Metas.php',
+        'App\\Services\\Loja\\NotaXml' => __DIR__ . '/../..' . '/app/Services/Loja/NotaXml.php',
         'App\\Services\\Loja\\Notas' => __DIR__ . '/../..' . '/app/Services/Loja/Notas.php',
         'App\\Services\\Loja\\Painel' => __DIR__ . '/../..' . '/app/Services/Loja/Painel.php',
         'App\\Services\\Loja\\Pecas' => __DIR__ . '/../..' . '/app/Services/Loja/Pecas.php',

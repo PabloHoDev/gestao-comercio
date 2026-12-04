@@ -76,6 +76,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/estoque/pecas/{produto}/foto', [EstoqueController::class, 'salvarFoto'])->middleware('throttle:30,1')->name('estoque.foto.salvar');
     Route::get('/estoque/notas', [EstoqueController::class, 'notas'])->name('estoque.notas');
     Route::get('/estoque/notas/nova', [EstoqueController::class, 'novaNota'])->name('estoque.notas.create');
+    Route::get('/estoque/notas/importar', [EstoqueController::class, 'importarNota'])->name('estoque.notas.importar');
+    Route::post('/estoque/notas/importar', [EstoqueController::class, 'lerXml'])->middleware('throttle:30,1')->name('estoque.notas.importar.ler');
     Route::post('/estoque/notas', [EstoqueController::class, 'salvarNota'])->name('estoque.notas.store');
     Route::get('/estoque/avulsa/nova', [EstoqueController::class, 'novaAvulsa'])->name('estoque.avulsa.create');
     Route::post('/estoque/avulsa', [EstoqueController::class, 'salvarAvulsa'])->name('estoque.avulsa.store');

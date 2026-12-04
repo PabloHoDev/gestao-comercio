@@ -37,7 +37,7 @@ final class Notas
         'perda' => 'Perda ou defeito', 'brinde' => 'Brinde'];
 
     /**
-     * @param  array{fornecedor: string, numero: string, emissao: string, valor: int, paga_por: string,
+     * @param  array{fornecedor: string, cnpj?: ?string, numero: string, emissao: string, valor: int, paga_por: string,
      *     forma_pagamento?: ?string, conta_id?: ?string, observacao?: ?string,
      *     itens: list<array{codigo: string, descricao?: ?string, tipo?: ?string, quantidade: int, custo: int, desconto?: int, preco_pix?: ?int}>}  $d
      */
@@ -96,8 +96,14 @@ final class Notas
                     throw new Recusa($avulsa ? 'Coloque pelo menos uma peça.' : 'Coloque pelo menos uma peça na nota.');
                 }
                 $nomeFornecedor = preg_replace('/\s+/', ' ', trim($d['fornecedor']));
-                $fornecedor = Fornecedor::query()->where('nome', $nomeFornecedor)->first()
-                    ?? Fornecedor::create(['nome' => $nomeFornecedor, 'tipo' => 'pecas']);
+                // CNPJ (vem da importação do XML): acha por ele; achado pelo nome sem CNPJ, passa a ter; novo, nasce com ele.
+                $cnpj = filled($d['cnpj'] ?? null) ? Fornecedores::cnpj((string) $d['cnpj']) : null;
+                $fornecedor = ($cnpj ? Fornecedor::query()->where('cnpj', $cnpj)->first() : null)
+                    ?? Fornecedor::query()->where('nome', $nomeFornecedor)->first();
+                if ($fornecedor && $cnpj && $fornecedor->cnpj === null) {
+                    $fornecedor->update(['cnpj' => $cnpj]);
+                }
+                $fornecedor ??= Fornecedor::create(['nome' => $nomeFornecedor, 'tipo' => 'pecas', 'cnpj' => $cnpj]);
 
                 if ($avulsa) {
                     $numero = self::proximoAvulso();

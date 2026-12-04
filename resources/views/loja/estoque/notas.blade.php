@@ -2,6 +2,7 @@
 <x-painel titulo="Notas e ajustes" aba="estoque" :voltar="route('estoque.index')">
     <div class="flex flex-wrap gap-2">
         <a href="{{ route('estoque.notas.create') }}" class="rounded-md bg-primaria px-4 py-2.5 text-sm font-semibold text-white hover:opacity-90">+ Nota fiscal</a>
+        <a href="{{ route('estoque.notas.importar') }}" class="rounded-md border border-primaria px-4 py-2.5 text-sm font-semibold text-primaria hover:opacity-90">+ Importar XML da NF-e</a>
         <a href="{{ route('estoque.avulsa.create') }}" class="rounded-md border border-primaria px-4 py-2.5 text-sm font-semibold text-primaria hover:opacity-90">+ Peça avulsa (sem nota)</a>
     </div>
 
