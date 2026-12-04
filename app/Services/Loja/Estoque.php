@@ -19,6 +19,7 @@ final class Estoque
      * custo (centavos, custo unitário líquido da última entrada: nota ou troca com o fornecedor).
      * A troca com o fornecedor (ativa) conta como entrada da peça que entrou e saída da que voltou:
      * entrou = notas + trocas que entraram; ajustes = ajustes + trocas que saíram.
+     * A troca com a cliente (ativa) devolve a peça (entra de novo) e leva a nova: entrou + devolvidas; vendidas + novas.
      *
      * @return Collection<string, object>
      */
@@ -33,6 +34,10 @@ final class Estoque
             ->select('produto_entrou_id as produto_id', DB::raw('SUM(quantidade) as q'));
         $trocaSaiu = DB::table('trocas_fornecedor')->whereNull('estornado_em')->groupBy('produto_saiu_id')
             ->select('produto_saiu_id as produto_id', DB::raw('SUM(quantidade) as q'));
+        $devolvidas = DB::table('trocas_cliente')->whereNull('estornado_em')->groupBy('produto_devolvido_id')
+            ->select('produto_devolvido_id as produto_id', DB::raw('SUM(quantidade) as q'));
+        $levadas = DB::table('trocas_cliente')->whereNull('estornado_em')->groupBy('produto_novo_id')
+            ->select('produto_novo_id as produto_id', DB::raw('SUM(quantidade) as q'));
         $vendidas = DB::table('venda_itens as vi')->join('vendas as v', 'v.id', '=', 'vi.venda_id')
             ->whereNull('v.cancelada_em')->whereNotNull('vi.produto_id')->groupBy('vi.produto_id')
             ->select('vi.produto_id', DB::raw('SUM(vi.quantidade) as q'));
@@ -42,11 +47,13 @@ final class Estoque
             ->leftJoinSub($ajustes, 'a', 'a.produto_id', '=', 'p.id')
             ->leftJoinSub($trocaEntrou, 'te', 'te.produto_id', '=', 'p.id')
             ->leftJoinSub($trocaSaiu, 'ts', 'ts.produto_id', '=', 'p.id')
+            ->leftJoinSub($devolvidas, 'cd', 'cd.produto_id', '=', 'p.id')
+            ->leftJoinSub($levadas, 'cl', 'cl.produto_id', '=', 'p.id')
             ->leftJoinSub($vendidas, 's', 's.produto_id', '=', 'p.id')
             ->when($ids !== null, fn ($q) => $q->whereIn('p.id', $ids))
             ->orderBy('p.descricao')
             ->get(['p.id', 'p.codigo', 'p.ref_site', 'p.foto', 'p.descricao', 'p.tipo', 'p.preco_pix_manual', 'p.observacao',
-                DB::raw('COALESCE(e.q, 0) + COALESCE(te.q, 0) as entrou'), DB::raw('COALESCE(a.q, 0) + COALESCE(ts.q, 0) as ajustes'), DB::raw('COALESCE(s.q, 0) as vendidas')]);
+                DB::raw('COALESCE(e.q, 0) + COALESCE(te.q, 0) + COALESCE(cd.q, 0) as entrou'), DB::raw('COALESCE(a.q, 0) + COALESCE(ts.q, 0) as ajustes'), DB::raw('COALESCE(s.q, 0) + COALESCE(cl.q, 0) as vendidas')]);
 
         $custos = self::custos($linhas->pluck('id')->all());
 
@@ -62,8 +69,8 @@ final class Estoque
     }
 
     /**
-     * Dias sem movimento de cada peça com saldo: desde a última venda dela ou, sem venda, desde a última nota ou troca
-     * com o fornecedor em que entrou. "Parada" = PARADA_DIAS ou mais.
+     * Dias sem movimento de cada peça com saldo: desde a última venda dela (ou troca em que a cliente a levou ou
+     * devolveu) ou, sem venda, desde a última nota ou troca com o fornecedor em que entrou. "Parada" = PARADA_DIAS ou mais.
      *
      * @return array<string, int> produto_id => dias
      */
@@ -75,6 +82,12 @@ final class Estoque
             ->select('produto_entrou_id', DB::raw('MAX(data) as d'))->pluck('d', 'produto_entrou_id');
         $venda = DB::table('venda_itens as vi')->join('vendas as v', 'v.id', '=', 'vi.venda_id')->whereNull('v.cancelada_em')
             ->whereNotNull('vi.produto_id')->groupBy('vi.produto_id')->select('vi.produto_id', DB::raw('MAX(v.data_compra) as d'))->pluck('d', 'produto_id');
+        $trocaCliente = DB::table('trocas_cliente')->whereNull('estornado_em')->get(['produto_novo_id', 'produto_devolvido_id', 'data']);
+        foreach ($trocaCliente as $t) {
+            foreach ([$t->produto_novo_id, $t->produto_devolvido_id] as $id) {
+                $venda[$id] = max((string) ($venda[$id] ?? ''), (string) $t->data);
+            }
+        }
         $dia = CarbonImmutable::parse($hoje);
 
         $dias = [];

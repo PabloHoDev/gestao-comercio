@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Loja;
 use App\Models\Loja\Campanha;
 use App\Models\Loja\Cliente;
 use App\Models\Loja\Conta;
+use App\Models\Loja\TrocaCliente;
 use App\Models\Loja\Venda;
 use App\Models\Loja\VendaItem;
 use App\Services\Loja\Estoque;
@@ -19,7 +20,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
-/** Vendas: lista, nova venda (formato da loja), ficha da venda e "Apagar" (cancelar com motivo). */
+/** Vendas: lista, nova venda (formato da loja), ficha da venda, troca com a cliente e "Apagar" (cancelar com motivo). */
 class VendaController extends Base
 {
     public const FILTROS = ['em_dia' => 'Em dia', 'atrasada' => 'Atrasadas', 'quitada' => 'Quitadas', 'sem_peca' => 'Sem peça'];
@@ -120,7 +121,7 @@ class VendaController extends Base
 
     public function show(Venda $venda): View
     {
-        $venda->load(['cliente', 'itens.produto', 'campanha']);
+        $venda->load(['cliente', 'itens.produto', 'campanha', 'trocas.novo', 'trocas.devolvido']);
 
         return view('loja.vendas.show', [
             'venda' => $venda,
@@ -130,6 +131,9 @@ class VendaController extends Base
             'contas' => Conta::query()->where('ativa', true)->orderBy('ordem')->get(['id', 'nome']),
             'hoje' => Dinheiro::hoje(),
             'pecasLigar' => ! $venda->cancelada_em && $venda->itens->contains(fn ($i) => ! $i->produto_id) ? self::pecasParaLigar() : collect(),
+            'pecasTroca' => ! $venda->cancelada_em && $venda->itens->contains(fn ($i) => $i->produto_id)
+                ? Estoque::pecas()->filter(fn ($p) => $p->saldo > 0)->sortBy('codigo')->values() : collect(),
+            'formasTroca' => Vendas::FORMAS_TROCA,
         ]);
     }
 
@@ -165,6 +169,30 @@ class VendaController extends Base
         return Estoque::pecas()->filter(fn ($p) => $p->saldo > 0 || isset($semRegistro[$p->id]))
             ->map(fn ($p) => (object) ['id' => $p->id, 'rotulo' => $p->codigo.' · '.$p->descricao
                 .(isset($semRegistro[$p->id]) ? ' (saiu sem registro)' : ' ('.$p->saldo.' un.)')])->values();
+    }
+
+    /** Troca com a cliente: a peça da linha volta ao estoque, outra sai, e a diferença é acertada na hora no caixa. */
+    public function trocar(Request $request, VendaItem $item): RedirectResponse
+    {
+        $d = $request->validate([
+            'codigo' => ['required', 'string', 'max:30'],
+            'quantidade' => ['required', 'integer', 'between:1,99'],
+            'data' => ['required', 'date_format:Y-m-d'],
+            'forma' => ['nullable', Rule::in(array_keys(Vendas::FORMAS_TROCA))],
+            'conta_id' => ['nullable', 'uuid', 'exists:contas,id'],
+            'observacao' => ['nullable', 'string', 'max:500'],
+        ], [], ['codigo' => 'código da peça nova', 'forma' => 'como acertou a diferença', 'conta_id' => 'conta', 'observacao' => 'observação']);
+
+        return $this->tentar(fn () => Vendas::trocar($item, $d), 'Troca lançada. A peça devolvida voltou ao estoque.',
+            fn () => redirect()->route('vendas.show', $item->venda_id));
+    }
+
+    public function desfazerTroca(Request $request, TrocaCliente $troca): RedirectResponse
+    {
+        $d = $request->validate(['motivo' => ['required', 'string', 'max:300']], [], ['motivo' => 'motivo']);
+
+        return $this->tentar(fn () => Vendas::desfazerTroca($troca, $d['motivo']), 'Troca desfeita. A diferença foi estornada no caixa.',
+            fn () => redirect()->route('vendas.show', $troca->venda_id));
     }
 
     public function apagar(Request $request, Venda $venda): RedirectResponse

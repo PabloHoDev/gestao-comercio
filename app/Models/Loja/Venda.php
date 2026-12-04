@@ -55,6 +55,11 @@ class Venda extends Model
         return $this->hasMany(Recebimento::class);
     }
 
+    public function trocas(): HasMany
+    {
+        return $this->hasMany(TrocaCliente::class);
+    }
+
     public function campanha(): BelongsTo
     {
         return $this->belongsTo(Campanha::class);

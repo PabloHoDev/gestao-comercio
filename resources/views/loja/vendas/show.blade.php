@@ -42,6 +42,13 @@
         </section>
     @endif
 
+    @if ($pecasTroca->isNotEmpty())
+        <datalist id="pecas-troca">
+            @foreach ($pecasTroca as $p)
+                <option value="{{ $p->codigo }}">{{ $p->descricao }} ({{ $p->saldo }} un.)</option>
+            @endforeach
+        </datalist>
+    @endif
     <section class="flex flex-col gap-2">
         <h2 class="font-serif text-xl text-titulo">Peças</h2>
         <ul class="divide-y divide-linha rounded-md border border-linha bg-superficie">
@@ -52,6 +59,54 @@
                         @if ($i->produto) <span class="text-xs text-suave">· {{ $i->produto->codigo }}</span> @endif</span>
                     <span class="whitespace-nowrap tabular-nums">{{ Dinheiro::reais($i->preco_unitario) }}</span>
                 </li>
+                @if ($i->produto_id && $pecasTroca->isNotEmpty())
+                    <li class="px-4 pb-3 text-sm">
+                        <details>
+                            <summary class="cursor-pointer list-none font-medium text-primaria">Trocar esta peça</summary>
+                            <form method="POST" action="{{ route('vendas.trocas.store', $i) }}" class="mt-2 grid gap-2 sm:grid-cols-2">
+                                @csrf
+                                <p class="text-xs text-suave sm:col-span-2">A peça devolvida volta ao estoque e a nova sai. A nova vale o preço de hoje
+                                    ({{ $i->tabela_preco === 'cartao' ? 'cartão' : 'Pix' }}, como nesta venda); a devolvida vale {{ Dinheiro::reais($i->preco_unitario) }}.
+                                    A diferença é acertada agora no caixa. A venda não muda.</p>
+                                <label class="flex flex-col gap-1 sm:col-span-2">
+                                    <span class="font-medium text-titulo">Peça nova (código)</span>
+                                    <input name="codigo" required maxlength="30" list="pecas-troca" autocomplete="off" class="rounded-md border border-linha bg-superficie px-3 py-2 text-base">
+                                </label>
+                                <label class="flex flex-col gap-1">
+                                    <span class="font-medium text-titulo">Quantidade</span>
+                                    <input type="number" name="quantidade" min="1" max="{{ $i->quantidade }}" value="1" required class="rounded-md border border-linha bg-superficie px-3 py-2 text-base">
+                                </label>
+                                <label class="flex flex-col gap-1">
+                                    <span class="font-medium text-titulo">Data da troca</span>
+                                    <input type="date" name="data" value="{{ $hoje }}" required class="rounded-md border border-linha bg-superficie px-3 py-2 text-base">
+                                </label>
+                                <label class="flex flex-col gap-1">
+                                    <span class="font-medium text-titulo">Diferença acertada em</span>
+                                    <select name="forma" class="rounded-md border border-linha bg-superficie px-2 py-2 text-base">
+                                        <option value="">Sem diferença</option>
+                                        @foreach ($formasTroca as $v => $nome)
+                                            <option value="{{ $v }}">{{ $nome }}</option>
+                                        @endforeach
+                                    </select>
+                                </label>
+                                <label class="flex flex-col gap-1">
+                                    <span class="font-medium text-titulo">Conta</span>
+                                    <select name="conta_id" class="rounded-md border border-linha bg-superficie px-2 py-2 text-base">
+                                        <option value="">A da forma (Pix: conta da loja; dinheiro: caixa)</option>
+                                        @foreach ($contas as $c)
+                                            <option value="{{ $c->id }}">{{ $c->nome }}</option>
+                                        @endforeach
+                                    </select>
+                                </label>
+                                <label class="flex flex-col gap-1 sm:col-span-2">
+                                    <span class="font-medium text-titulo">Observação (opcional)</span>
+                                    <input name="observacao" maxlength="500" placeholder="Ex.: trocou pelo tamanho maior" class="rounded-md border border-linha bg-superficie px-3 py-2 text-base">
+                                </label>
+                                <button class="self-start rounded-md bg-primaria px-4 py-2 text-sm font-semibold text-white">Lançar troca</button>
+                            </form>
+                        </details>
+                    </li>
+                @endif
                 @if (! $i->produto_id && $pecasLigar->isNotEmpty())
                     <li class="px-4 pb-3 text-sm">
                         <details>
@@ -77,6 +132,31 @@
             @endif
         </ul>
     </section>
+
+    @if ($venda->trocas->isNotEmpty())
+        <section class="flex flex-col gap-2">
+            <h2 class="font-serif text-xl text-titulo">Trocas com a cliente</h2>
+            <ul class="flex flex-col gap-2">
+                @foreach ($venda->trocas as $t)
+                    <li @class(['flex flex-col gap-1 rounded-md border border-linha bg-superficie px-4 py-3 text-sm', 'opacity-60' => $t->estornado_em])>
+                        <span>{{ Dinheiro::data($t->data->toDateString()) }}: {{ $t->quantidade }}x {{ $t->devolvido->codigo }} devolvida
+                            ({{ Dinheiro::reais($t->preco_devolvido) }}), levou {{ $t->novo->codigo }} · {{ $t->novo->descricao }} ({{ Dinheiro::reais($t->preco_novo) }})</span>
+                        <span class="text-suave">
+                            @if ((float) $t->diferenca > 0) A cliente pagou {{ Dinheiro::reais($t->diferenca) }} de diferença.
+                            @elseif ((float) $t->diferenca < 0) A loja devolveu {{ Dinheiro::reais(ltrim($t->diferenca, '-')) }} de diferença.
+                            @else Sem diferença de preço. @endif
+                        </span>
+                        @if ($t->estornado_em)
+                            <span class="text-xs text-suave">Desfeita: {{ $t->motivo_estorno }}</span>
+                        @else
+                            <x-apagar :acao="route('vendas.trocas.desfazer', $t)" rotulo="Desfazer troca"
+                                aviso="A peça nova volta ao estoque, a devolvida sai de novo e a diferença é estornada no caixa." />
+                        @endif
+                    </li>
+                @endforeach
+            </ul>
+        </section>
+    @endif
 
     @if ($situacao)
         <section class="flex flex-col gap-2">
@@ -163,7 +243,7 @@
                 <a href="{{ route('vendas.create', ['cliente' => $venda->cliente->nome]) }}" class="rounded-md border border-linha px-3 py-2 text-sm">Nova venda para ela</a>
                 <a href="{{ route('caixa.create', ['venda' => $venda->id, 'categoria' => 'frete']) }}" class="rounded-md border border-linha px-3 py-2 text-sm">Lançar custo da entrega</a>
             </div>
-            <x-apagar :acao="route('vendas.apagar', $venda)" rotulo="Apagar venda" aviso="Os pagamentos recebidos são apagados junto e as peças voltam ao estoque." />
+            <x-apagar :acao="route('vendas.apagar', $venda)" rotulo="Apagar venda" aviso="Os pagamentos recebidos são apagados junto e as peças voltam ao estoque. Venda com troca ativa: desfaça a troca antes." />
         </section>
     @endunless
 </x-painel>
