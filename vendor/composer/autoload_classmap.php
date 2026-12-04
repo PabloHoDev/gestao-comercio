@@ -43,6 +43,7 @@ return array(
     'App\\Models\\Loja\\Parcela' => $baseDir . '/app/Models/Loja/Parcela.php',
     'App\\Models\\Loja\\Produto' => $baseDir . '/app/Models/Loja/Produto.php',
     'App\\Models\\Loja\\Recebimento' => $baseDir . '/app/Models/Loja/Recebimento.php',
+    'App\\Models\\Loja\\TrocaFornecedor' => $baseDir . '/app/Models/Loja/TrocaFornecedor.php',
     'App\\Models\\Loja\\Venda' => $baseDir . '/app/Models/Loja/Venda.php',
     'App\\Models\\Loja\\VendaItem' => $baseDir . '/app/Models/Loja/VendaItem.php',
     'App\\Models\\User' => $baseDir . '/app/Models/User.php',

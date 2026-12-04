@@ -549,6 +549,7 @@ class ComposerStaticInit3039db8f0e3b1ddb922fca477084e371
         'App\\Models\\Loja\\Parcela' => __DIR__ . '/../..' . '/app/Models/Loja/Parcela.php',
         'App\\Models\\Loja\\Produto' => __DIR__ . '/../..' . '/app/Models/Loja/Produto.php',
         'App\\Models\\Loja\\Recebimento' => __DIR__ . '/../..' . '/app/Models/Loja/Recebimento.php',
+        'App\\Models\\Loja\\TrocaFornecedor' => __DIR__ . '/../..' . '/app/Models/Loja/TrocaFornecedor.php',
         'App\\Models\\Loja\\Venda' => __DIR__ . '/../..' . '/app/Models/Loja/Venda.php',
         'App\\Models\\Loja\\VendaItem' => __DIR__ . '/../..' . '/app/Models/Loja/VendaItem.php',
         'App\\Models\\User' => __DIR__ . '/../..' . '/app/Models/User.php',

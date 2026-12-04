@@ -42,4 +42,9 @@ class NotaFiscal extends Model
     {
         return $this->hasMany(NotaItem::class);
     }
+
+    public function trocas(): HasMany
+    {
+        return $this->hasMany(TrocaFornecedor::class);
+    }
 }
