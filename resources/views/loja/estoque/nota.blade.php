@@ -1,4 +1,5 @@
-{{-- Lançar nota fiscal: fornecedor, número, valor, quem pagou e as peças (código novo = peça nova). Componente novaNota. --}}
+{{-- Lançar nota fiscal (fornecedor, número, valor) ou peça avulsa (sem nota: o sistema numera AV-001… e o valor é a soma
+     das peças), com quem pagou e as peças (código novo = peça nova). Componente novaNota. --}}
 @php
     $dadosNota = [
         'produtos' => $produtos,
@@ -6,22 +7,36 @@
         'pagaPor' => old('paga_por', 'dono'),
     ];
 @endphp
-<x-painel titulo="Nota fiscal" aba="estoque" :voltar="route('estoque.notas')">
+<x-painel :titulo="$avulsa ? 'Peça avulsa' : 'Nota fiscal'" aba="estoque" :voltar="route('estoque.notas')">
     <script type="application/json" id="dados-nota">@json($dadosNota)</script>
 
-    <form method="POST" action="{{ route('estoque.notas.store') }}" class="flex flex-col gap-5" x-data="novaNota" novalidate>
+    <form method="POST" action="{{ $avulsa ? route('estoque.avulsa.store') : route('estoque.notas.store') }}" class="flex flex-col gap-5" x-data="novaNota" novalidate>
         @csrf
+        @if ($avulsa)
+            <p class="rounded-md border border-linha bg-superficie px-4 py-3 text-sm text-texto">
+                Para peça comprada sem nota fiscal. Ela entra no estoque como uma nota interna, com o número
+                <strong class="tabular-nums">{{ $proximoAvulso }}</strong> (dado pelo sistema ao lançar), e o valor é a soma das peças.
+            </p>
+        @endif
         <fieldset class="grid gap-3 sm:grid-cols-2">
-            <legend class="mb-2 font-serif text-xl text-titulo">Nota</legend>
-            <x-campo nome="fornecedor" rotulo="Fornecedor" list="fornecedores" autocomplete="off" required />
+            <legend class="mb-2 font-serif text-xl text-titulo">{{ $avulsa ? 'Compra' : 'Nota' }}</legend>
+            @if ($avulsa)
+                <x-campo nome="fornecedor" rotulo="Comprada de (opcional)" list="fornecedores" autocomplete="off" placeholder="Vazio = Compra avulsa" />
+            @else
+                <x-campo nome="fornecedor" rotulo="Fornecedor" list="fornecedores" autocomplete="off" required />
+            @endif
             <datalist id="fornecedores">
                 @foreach ($fornecedores as $f)
                     <option value="{{ $f }}"></option>
                 @endforeach
             </datalist>
-            <x-campo nome="numero" rotulo="Número da nota / pedido" required />
-            <x-campo nome="emissao" rotulo="Emissão" tipo="date" :valor="$hoje" required />
-            <x-campo nome="valor" rotulo="Valor total da nota (R$)" inputmode="decimal" required placeholder="0,00" />
+            @unless ($avulsa)
+                <x-campo nome="numero" rotulo="Número da nota / pedido" required />
+            @endunless
+            <x-campo nome="emissao" :rotulo="$avulsa ? 'Data da compra' : 'Emissão'" tipo="date" :valor="$hoje" required />
+            @unless ($avulsa)
+                <x-campo nome="valor" rotulo="Valor total da nota (R$)" inputmode="decimal" required placeholder="0,00" />
+            @endunless
             <label class="flex flex-col gap-1">
                 <span class="text-sm font-medium text-titulo">Quem pagou</span>
                 <select name="paga_por" class="rounded-md border border-linha bg-superficie px-2 py-2.5 text-base" x-model="pagaPor">
@@ -41,7 +56,7 @@
         </fieldset>
 
         <fieldset class="flex flex-col gap-3">
-            <legend class="mb-2 font-serif text-xl text-titulo">Peças da nota</legend>
+            <legend class="mb-2 font-serif text-xl text-titulo">{{ $avulsa ? 'Peças' : 'Peças da nota' }}</legend>
             <template x-for="(item, i) in itens" :key="item.chave">
                 <div class="grid gap-2 rounded-md border border-linha bg-superficie p-3 sm:grid-cols-6">
                     <label class="flex flex-col gap-1 sm:col-span-2">
@@ -85,10 +100,10 @@
 
         <div class="sticky bottom-20 flex items-center justify-between gap-3 rounded-md border border-linha bg-superficie px-4 py-3 shadow-sm md:bottom-4">
             <div>
-                <p class="text-xs uppercase tracking-wider text-suave">Soma das peças</p>
+                <p class="text-xs uppercase tracking-wider text-suave">{{ $avulsa ? 'Valor (soma das peças)' : 'Soma das peças' }}</p>
                 <p class="font-serif text-2xl font-semibold tabular-nums text-primaria" x-text="totalTexto">R$ 0,00</p>
             </div>
-            <button type="submit" class="rounded-md bg-primaria px-5 py-3 text-base font-semibold text-white hover:opacity-90">Lançar nota</button>
+            <button type="submit" class="rounded-md bg-primaria px-5 py-3 text-base font-semibold text-white hover:opacity-90">{{ $avulsa ? 'Lançar peça avulsa' : 'Lançar nota' }}</button>
         </div>
     </form>
 </x-painel>

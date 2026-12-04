@@ -6,7 +6,8 @@ Atualizado em 03/12/2026.
 
 G1, A1 e as correções da auditoria de segurança concluídas. Agora as **melhorias pedidas pela loja** (E1 a E5),
 feitas aqui primeiro, com dados fictícios, e depois portadas para o app da loja real. Etapa **E1 · Conferência dos
-registros** em revisão. A G2 e as seguintes ficam depois das melhorias.
+registros** concluída (PR #6, 03/12/2026); **E2 · Peça avulsa** em andamento. A G2 e as seguintes ficam depois das
+melhorias.
 
 ## Etapas
 
@@ -16,8 +17,8 @@ Cada etapa é uma branch `etapa/…`, com PR, CI verde e merge feito pelo dono d
 |---|---|---|
 | G1 | Base limpa: código sem dados reais, marca fictícia, papéis genéricos, dados iniciais de exemplo, CI e licença | ✅ |
 | A1 | Abertura pública: varredura, histórico novo, README "em construção", CONTRIBUTING, SECURITY, templates, Gitleaks e actions por SHA | ✅ |
-| E1 | Conferência dos registros: `loja:conferir` (toda madrugada), tela em Configurações e revisão fluxo a fluxo | 🔄 em revisão |
-| E2 | Peça avulsa: entrada de peça sem nota fiscal (nota interna AV-001…), com o mesmo cálculo de estoque e custo | ⏳ |
+| E1 | Conferência dos registros: `loja:conferir` (toda madrugada), tela em Configurações e revisão fluxo a fluxo | ✅ |
+| E2 | Peça avulsa: entrada de peça sem nota fiscal (nota interna AV-001…), com o mesmo cálculo de estoque e custo | 🔄 em andamento |
 | E3 | Troca com o fornecedor: a peça de uma nota volta ao fornecedor e outra entra no lugar dela, ligada à mesma nota | ⏳ |
 | E4 | Troca com a cliente: a peça devolvida volta ao estoque, a nova sai, e a diferença de preço é acertada na hora no caixa | ⏳ |
 | E5 | Importar nota fiscal pelo XML da NF-e, com conferência antes de lançar | ⏳ |
@@ -91,6 +92,19 @@ Sem achado crítico ou alto. Corrigidos os médios e baixos:
 - [x] Testes: o cenário completo não gera alarme falso; cada verificação pega o defeito dela
 - [ ] No servidor (G6 e app da loja real): cron do cPanel com `php artisan schedule:run` a cada minuto
 
+### E2 · Peça avulsa
+
+- [x] Migration `add_avulsa_to_notas_fiscais`: coluna `avulsa` e triggers refeitos. O banco exige número `AV-` +
+      algarismos na avulsa, recusa `AV-` em nota fiscal, não repete número de avulsa (nem de cancelada), não deixa a nota
+      trocar de tipo nem a avulsa trocar de número; a auditoria de criação diz se é avulsa
+- [x] `Notas::lancarAvulsa`: numeração AV-001… para a loja inteira (travada na transação), fornecedor opcional
+      ("Compra avulsa"), valor = soma das peças; estoque, custo, caixa e "Apagar" iguais aos da nota fiscal
+- [x] Tela "Peça avulsa" (mesmo formulário da nota, sem número nem valor) e botão em Notas e ajustes; listas mostram
+      "Peça avulsa AV-001" e, no fornecedor, "Avulsa AV-001"
+- [x] Testes em `tests/Feature/Loja/PecaAvulsaTest.php` (serviço, triggers e tela, 7 testes)
+- [x] Suíte completa verde localmente: 246 testes e 1 pulado de propósito (53 s), Pint e build
+- [ ] PR da E2 e CI verde
+
 ### Sugestões de melhoria (a decidir)
 
 1. Backup automático do banco (cron noturno, cópia fora do servidor). O mais importante para a loja real.
@@ -99,6 +113,9 @@ Sem achado crítico ou alto. Corrigidos os médios e baixos:
 4. Fechamento do mês para o contador: vendido, recebido, lucro, despesas e estoque.
 5. Reposição: tipos e peças que mais vendem com pouco saldo.
 6. Vitrine ligada à gestão (G7).
+7. Aviso da conferência: hoje, quando o `loja:conferir` da madrugada acha erro, só fica no log, que ninguém abre.
+   Guardar o resultado da última rodada (data e contagens, sem detalhe) e mostrar um aviso no painel para o admin.
+8. Tela de conferência com "última rodada em DD/MM às HH:MM", para não precisar rodar a conferência a cada visita.
 
 ## Determinado
 
@@ -118,6 +135,7 @@ Sem achado crítico ou alto. Corrigidos os médios e baixos:
 | Troca com o fornecedor: a peça sai do estoque e outra entra no lugar, ligada à mesma nota, sem mexer no caixa | 03/12/2026 |
 | Importar nota: pelo XML da NF-e (sem biblioteca nova); PDF só se algum fornecedor não mandar XML | 03/12/2026 |
 | Conferência: só admin vê a tela; o detalhe nunca leva nome de cliente | 03/12/2026 |
+| Peça avulsa: coluna `avulsa` em `notas_fiscais` (validada no banco), fornecedor opcional ("Compra avulsa") e numeração AV-001 única para a loja, sem reaproveitar número de avulsa cancelada | 03/12/2026 |
 
 ## A determinar
 
@@ -140,3 +158,10 @@ Sem achado crítico ou alto. Corrigidos os médios e baixos:
   Uma nova varredura completa fecha a G5.
 - **Servidor compartilhado (G6).** A demo divide a hospedagem com outros apps; o limite de requisições da G3
   protege todos.
+
+## Registro de atualizações
+
+| Data | O que mudou | Próximo passo |
+|---|---|---|
+| 03/12/2026 | E1 concluída e mergeada (PR #6, CI verde: 239 testes, 1 pulado). Sugestões 7 e 8 | E2 · Peça avulsa |
+| 03/12/2026 | E2 pronta para PR: decisões da peça avulsa, migration, serviço, tela e testes; suíte verde | PR da E2 |
