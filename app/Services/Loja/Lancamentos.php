@@ -69,6 +69,9 @@ final class Lancamentos
         if (trim($motivo) === '') {
             throw new Recusa('Diga por que o lançamento está sendo apagado.');
         }
+        if ($l->troca_cliente_id) {
+            throw new Recusa('Esta diferença sai junto com a troca: desfaça a troca na venda.');
+        }
         if ($l->recebimento_id || $l->nota_fiscal_id) {
             throw new Recusa($l->recebimento_id
                 ? 'Esta taxa sai junto com o recebimento: apague o recebimento.'

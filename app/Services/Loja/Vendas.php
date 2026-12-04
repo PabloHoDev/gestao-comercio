@@ -4,12 +4,14 @@ namespace App\Services\Loja;
 
 use App\Models\Loja\AjusteEstoque;
 use App\Models\Loja\Campanha;
+use App\Models\Loja\CategoriaCaixa;
 use App\Models\Loja\Cliente;
 use App\Models\Loja\Conta;
 use App\Models\Loja\LancamentoCaixa;
 use App\Models\Loja\Parcela;
 use App\Models\Loja\Produto;
 use App\Models\Loja\Recebimento;
+use App\Models\Loja\TrocaCliente;
 use App\Models\Loja\Venda;
 use App\Models\Loja\VendaItem;
 use App\Support\Dinheiro;
@@ -18,12 +20,15 @@ use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
- * Registrar e cancelar venda. Tudo numa transação só:
+ * Registrar, cancelar e trocar peça da venda. Tudo numa transação só:
  * cliente (acha pelo nome ou cadastra), itens com o preço praticado, baixa do estoque, parcelas e,
  * se a cliente já pagou, o recebimento. Na campanha vigente, a venda com peça da campanha fica ligada a ela.
  *
  * Parcelas: Pix/dinheiro = 1 no dia (cliente) · débito e crédito = 1 da maquininha no próximo dia útil ·
  * crediário = n mensais da cliente a partir do 1º vencimento (a última leva o resto dos centavos).
+ *
+ * Troca com a cliente: a peça devolvida volta ao estoque, a nova sai, e a diferença é acertada na hora no caixa
+ * (a venda original não muda). Venda com troca ativa não é apagada.
  */
 final class Vendas
 {
@@ -218,6 +223,9 @@ final class Vendas
         if ($motivo === '') {
             throw new Recusa('Diga por que a venda está sendo apagada.');
         }
+        if ($venda->trocas()->whereNull('estornado_em')->exists()) {
+            throw new Recusa('Esta venda tem troca com a cliente. Desfaça a troca antes de apagar a venda.');
+        }
 
         try {
             DB::transaction(function () use ($venda, $motivo) {
@@ -228,6 +236,107 @@ final class Vendas
                     $l->forceFill(['estornado_em' => now(), 'motivo_estorno' => 'Venda apagada: '.$motivo])->save();
                 }
                 $venda->forceFill(['cancelada_em' => now(), 'motivo_cancelamento' => $motivo])->save();
+            });
+        } catch (Throwable $e) {
+            throw Recusa::doBanco($e);
+        }
+    }
+
+    /** Formas aceitas para acertar a diferença da troca (cartão fica de fora: a taxa da maquininha não entra aqui). */
+    public const FORMAS_TROCA = ['pix' => 'Pix', 'dinheiro' => 'Dinheiro'];
+
+    /**
+     * Troca com a cliente: a peça da linha da venda volta ao estoque e outra (com saldo) sai no lugar.
+     * Preços unitários: devolvida = o que a cliente pagou na linha; nova = preço do dia pela regra, na mesma tabela
+     * (Pix ou cartão) da linha, com a campanha vigente. Diferença = quantidade × (nova − devolvida): positiva a cliente
+     * paga (entra no caixa), negativa a loja devolve (sai do caixa), zero não mexe no caixa. A venda não muda.
+     *
+     * @param  array{codigo: string, quantidade: int, data: string, forma?: ?string, conta_id?: ?string, observacao?: ?string}  $d
+     */
+    public static function trocar(VendaItem $item, array $d): TrocaCliente
+    {
+        try {
+            return DB::transaction(function () use ($item, $d) {
+                $item = VendaItem::query()->findOrFail($item->id);
+                $venda = Venda::query()->lockForUpdate()->findOrFail($item->venda_id);
+                if ($venda->cancelada_em) {
+                    throw new Recusa('Esta venda foi apagada: não dá para trocar peça dela.');
+                }
+                if (! $item->produto_id) {
+                    throw new Recusa('Esta linha da venda não tem peça ligada. Ligue a peça antes de trocar.');
+                }
+                $qtd = max(1, (int) $d['quantidade']);
+                $jaTrocada = (int) TrocaCliente::query()->where('venda_item_id', $item->id)->whereNull('estornado_em')->sum('quantidade');
+                if ($qtd > $item->quantidade - $jaTrocada) {
+                    $resta = max(0, $item->quantidade - $jaTrocada);
+                    throw new Recusa("Desta linha da venda só resta(m) {$resta} unidade(s) para trocar.");
+                }
+
+                $codigo = trim((string) $d['codigo']);
+                $novo = Produto::query()->where('codigo', $codigo)->lockForUpdate()->first()
+                    ?? throw new Recusa("Não achei a peça {$codigo}. A peça nova precisa estar no estoque.");
+                if ($novo->id === $item->produto_id) {
+                    throw new Recusa('A peça nova precisa ser outra, não a mesma que voltou.');
+                }
+                $estoque = Estoque::pecas([$novo->id])->first();
+                if (($estoque->saldo ?? 0) < $qtd) {
+                    throw new Recusa("A peça {$novo->codigo} não tem {$qtd} unidade(s) no estoque.");
+                }
+
+                $tabela = $item->tabela_preco;
+                $precoNovo = Precos::daPeca($novo, $estoque->custo ?? 0, $d['data'])[$tabela];
+                $precoDevolvido = (int) round($item->preco_unitario * 100);
+                $diferenca = $qtd * ($precoNovo - $precoDevolvido);
+
+                $forma = $d['forma'] ?? null;
+                if ($diferenca !== 0 && ! isset(self::FORMAS_TROCA[$forma ?? ''])) {
+                    throw new Recusa('Diga como a diferença foi acertada: Pix ou dinheiro.');
+                }
+
+                $troca = TrocaCliente::create([
+                    'venda_id' => $venda->id, 'venda_item_id' => $item->id, 'produto_devolvido_id' => $item->produto_id,
+                    'produto_novo_id' => $novo->id, 'quantidade' => $qtd, 'preco_devolvido' => Dinheiro::decimal($precoDevolvido),
+                    'preco_novo' => Dinheiro::decimal($precoNovo), 'tabela_preco' => $tabela, 'diferenca' => Dinheiro::decimal($diferenca),
+                    'data' => $d['data'], 'observacao' => filled($d['observacao'] ?? null) ? trim($d['observacao']) : null,
+                ]);
+
+                if ($diferenca !== 0) {
+                    $recebida = $diferenca > 0;
+                    LancamentoCaixa::create([
+                        'data' => $d['data'],
+                        'descricao' => "Troca da venda {$venda->codigo}: diferença ".($recebida ? 'recebida' : 'devolvida'),
+                        'categoria_id' => CategoriaCaixa::query()->where('nome', 'like', '%Troca com cliente: diferença '.($recebida ? 'recebida' : 'devolvida').'%')->value('id'),
+                        'valor' => Dinheiro::decimal(abs($diferenca)), 'situacao' => 'pago',
+                        'conta_id' => $d['conta_id'] ?? self::contaPadrao($forma), 'forma' => $forma,
+                        'troca_cliente_id' => $troca->id,
+                    ]);
+                }
+
+                return $troca;
+            });
+        } catch (Throwable $e) {
+            throw Recusa::doBanco($e);
+        }
+    }
+
+    /** Desfazer a troca: a peça nova volta ao estoque, a devolvida sai de novo (precisa estar no estoque) e a diferença é estornada. */
+    public static function desfazerTroca(TrocaCliente $troca, string $motivo): void
+    {
+        $motivo = trim($motivo);
+        if ($motivo === '') {
+            throw new Recusa('Diga por que a troca está sendo desfeita.');
+        }
+        try {
+            DB::transaction(function () use ($troca, $motivo) {
+                $troca = TrocaCliente::query()->lockForUpdate()->findOrFail($troca->id);
+                $devolvido = Produto::query()->lockForUpdate()->findOrFail($troca->produto_devolvido_id);
+                if (Estoque::saldo($devolvido->id) < $troca->quantidade) {
+                    throw new Recusa("A peça {$devolvido->codigo} que a cliente devolveu já saiu do estoque. Apague a venda ou o ajuste antes.");
+                }
+                foreach (LancamentoCaixa::query()->where('troca_cliente_id', $troca->id)->whereNull('estornado_em')->get() as $l) {
+                    $l->forceFill(['estornado_em' => now(), 'motivo_estorno' => 'Troca desfeita: '.$motivo])->save();
+                }
+                $troca->forceFill(['estornado_em' => now(), 'motivo_estorno' => $motivo])->save();
             });
         } catch (Throwable $e) {
             throw Recusa::doBanco($e);
