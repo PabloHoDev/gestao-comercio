@@ -7,7 +7,7 @@ Atualizado em 04/12/2026.
 G1, A1 e as correções da auditoria de segurança concluídas. Agora as **melhorias pedidas pela loja** (E1 a E5),
 feitas aqui primeiro, com dados fictícios, e depois portadas para o app da loja real. Etapa **E1 · Conferência dos
 registros** (PR #6), **E2 · Peça avulsa** (PR #7), **E3 · Troca com o fornecedor** (PR #9) e **E4 · Troca com a cliente**
-(PR #10) concluídas; **E5 · Importar nota pelo XML** em andamento, a última das melhorias. A G2 e as seguintes vêm depois.
+(PR #10) e **E5 · Importar nota pelo XML** (PR #11) concluídas. Agora a **G2 · Dados de demonstração**.
 
 ## Etapas
 
@@ -21,8 +21,8 @@ Cada etapa é uma branch `etapa/…`, com PR, CI verde e merge feito pelo dono d
 | E2 | Peça avulsa: entrada de peça sem nota fiscal (nota interna AV-001…), com o mesmo cálculo de estoque e custo | ✅ |
 | E3 | Troca com o fornecedor: a peça de uma nota volta ao fornecedor e outra entra no lugar dela, ligada à mesma nota | ✅ |
 | E4 | Troca com a cliente: a peça devolvida volta ao estoque, a nova sai, e a diferença de preço é acertada na hora no caixa | ✅ |
-| E5 | Importar nota fiscal pelo XML da NF-e, com conferência antes de lançar | 🔄 em andamento |
-| G2 | Dados de demonstração: seeders (clientes, peças, 6 meses de vendas, crediário com atraso, caixa, metas, campanha) e `demo:recriar` | ⏳ |
+| E5 | Importar nota fiscal pelo XML da NF-e, com conferência antes de lançar | ✅ |
+| G2 | Dados de demonstração: seeders (clientes, peças, 6 meses de vendas, crediário com atraso, caixa, metas, campanha) e `demo:recriar` | 🔄 em andamento |
 | G3 | Modo demonstração: "Entrar na demonstração", faixa de dados fictícios, limites, cron noturno | ⏳ |
 | G4 | Qualidade: testes de ponta a ponta (nova venda, dar baixa), acessibilidade, 360 px, prints | ⏳ |
 | G5 | Documentação (README com prints, regras de negócio, modelo de dados, ADRs, deploy) e nova varredura antes da v1.0.0 | ⏳ |
@@ -152,7 +152,31 @@ Sem achado crítico ou alto. Corrigidos os médios e baixos:
 - [x] Testes em `tests/Feature/Loja/NotaXmlTest.php` com uma NF-e fictícia (`tests/Fixtures/nfe-exemplo.xml`)
 - [x] Telas da E2 à E5 abertas no navegador em 360 px (celular) e 1280 px (computador): nenhuma estoura a largura e não há
       erro no console (04/12/2026)
-- [ ] PR da E5 e CI verde
+- [x] PR da E5 e CI verde (PR #11)
+
+### G2 · Dados de demonstração
+
+Decisões (04/12/2026): listas fixas, sem Faker (a demonstração é sempre a mesma); as 58 peças da `vitrine-loja`
+(LU-001 a LU-058, mesmo nome e preço do Pix), para as duas contarem a mesma história; trava `LOJA_DEMO=true` no
+`.env`; com `APP_ENV=production` o comando ainda pede `--force`.
+
+- [x] `App\Services\Demo\Catalogo`: as 58 peças da vitrine, com o tipo da gestão
+- [x] `App\Services\Demo\DadosDeDemonstracao`: seis meses até hoje, gravados pelos mesmos serviços das telas (os
+      triggers validam e auditam). Sorteio com semente: o mesmo "hoje" gera os mesmos dados
+  - 3 fornecedores fictícios (CNPJ inventado com dígitos válidos); 1ª nota paga pelo dono, peças novas nos meses
+    seguintes e reposição do que acabou
+  - 24 clientes de nomes comuns, WhatsApp sempre `(11) 9 9999-9999`; vendas crescendo mês a mês, em todas as formas
+  - repasses da maquininha com a taxa da faixa; crediário pago perto do vencimento, e três clientes com parcelas
+    atrasadas
+  - campanha passada "Queima de estoque" e "Semana Lume" vigente; meta do mês; uma perda (a LU-058, indisponível
+    como no site), um brinde e uma venda apagada com motivo
+  - caixa: aporte inicial, despesas do mês, saque da maquininha para a conta da loja, retirada do dono e contas a pagar
+- [x] Comando `demo:recriar`: `migrate:fresh` pelo usuário `migra` e a loja de demonstração; as pessoas são apagadas
+      junto (criar de novo com `loja:criar-usuario`; a entrada da demonstração é da G3)
+- [x] Testes em `tests/Feature/Demo/`: a conferência dos registros fecha sem erro em três datas (meio do mês, dia 1,
+      fim de fevereiro); a história esperada (campanha, meta, atraso, perda, venda apagada); só contatos de exemplo;
+      as duas travas do comando
+- [ ] PR da G2 e CI verde
 
 ### Sugestões de melhoria (a decidir)
 
@@ -227,3 +251,4 @@ Sem achado crítico ou alto. Corrigidos os médios e baixos:
 | 04/12/2026 | E2 mergeada (PR #7); Laravel 13.45 (PR #8). E3 iniciada: decisões, tabela, serviço, tela e testes | PR da E3 |
 | 04/12/2026 | E3 mergeada (PR #9). E4 iniciada: decisões, tabela, caixa, serviço, conferência, tela e testes | PR da E4 |
 | 04/12/2026 | E4 mergeada (PR #10). E5 iniciada: leitura do XML, tela de importação, fornecedor pelo CNPJ, testes e telas conferidas no celular e no computador | PR da E5; depois, G2 |
+| 04/12/2026 | E5 mergeada (PR #11). Auditoria de segurança e profissionalismo: meta de mês passado (PR #12) e ADRs (PR #13). G2 iniciada: catálogo, semeador, `demo:recriar` e testes | PR da G2 |

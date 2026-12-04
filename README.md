@@ -104,7 +104,8 @@ php artisan loja:criar-usuario voce@example.com "Seu Nome" admin   # mostra a se
 php artisan serve                  # http://127.0.0.1:8000
 ```
 
-Os dados de demonstração (`php artisan demo:recriar`) chegam na etapa G2.
+Para ver o app com seis meses de uma loja fictícia: `LOJA_DEMO=true` no `.env` e `php artisan demo:recriar`.
+O comando **apaga o banco** e grava a demonstração; depois, crie a pessoa de novo com `loja:criar-usuario`.
 
 ## Testes
 

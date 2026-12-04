@@ -29,4 +29,8 @@ return [
     // Fotos do site, pela referência (lu-001-1.webp). Opcional: sem a pasta, vale só a foto enviada pelo app.
     'fotos_site' => env('LOJA_FOTOS_SITE', resource_path('fotos-site')),
 
+    // Liga o comando demo:recriar, que APAGA o banco e grava a loja fictícia de demonstração. Só no ambiente da
+    // demonstração e na máquina de quem desenvolve; nunca no banco de uma loja de verdade.
+    'demo' => (bool) env('LOJA_DEMO', false),
+
 ];
