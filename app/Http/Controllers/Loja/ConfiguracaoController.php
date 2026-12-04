@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Loja;
 
+use App\Services\Loja\Conferencia;
 use App\Services\Loja\Configuracoes;
 use App\Services\Loja\Maquininhas;
 use App\Support\Dinheiro;
@@ -66,6 +67,15 @@ class ConfiguracaoController extends Base
 
         return $this->tentar(fn () => Configuracoes::salvarTaxas($d['desde'], $taxas),
             'Taxas salvas, valendo a partir de '.Dinheiro::data($d['desde']).'.', fn () => redirect()->route('configuracoes'));
+    }
+
+    /** Conferência dos registros (a mesma do comando loja:conferir), na hora. */
+    public function conferencia(Request $request): View
+    {
+        self::soAdmin($request);
+        $verificacoes = Conferencia::rodar();
+
+        return view('loja.conferencia', ['verificacoes' => $verificacoes, 'resumo' => Conferencia::resumo($verificacoes)]);
     }
 
     private static function soAdmin(Request $request): void

@@ -513,6 +513,7 @@ class ComposerStaticInit551519e2742f6014c43ccfdaee1c1756
 
     public static $classMap = array (
         'AllowDynamicProperties' => __DIR__ . '/..' . '/symfony/polyfill-php82/Resources/stubs/AllowDynamicProperties.php',
+        'App\\Console\\Commands\\Conferir' => __DIR__ . '/../..' . '/app/Console/Commands/Conferir.php',
         'App\\Console\\Commands\\CriarUsuario' => __DIR__ . '/../..' . '/app/Console/Commands/CriarUsuario.php',
         'App\\Console\\Commands\\NovaSenhaTemporaria' => __DIR__ . '/../..' . '/app/Console/Commands/NovaSenhaTemporaria.php',
         'App\\Http\\Controllers\\Auth\\GoogleController' => __DIR__ . '/../..' . '/app/Http/Controllers/Auth/GoogleController.php',
@@ -556,6 +557,7 @@ class ComposerStaticInit551519e2742f6014c43ccfdaee1c1756
         'App\\Services\\Loja\\Busca' => __DIR__ . '/../..' . '/app/Services/Loja/Busca.php',
         'App\\Services\\Loja\\Caixa' => __DIR__ . '/../..' . '/app/Services/Loja/Caixa.php',
         'App\\Services\\Loja\\Clientes' => __DIR__ . '/../..' . '/app/Services/Loja/Clientes.php',
+        'App\\Services\\Loja\\Conferencia' => __DIR__ . '/../..' . '/app/Services/Loja/Conferencia.php',
         'App\\Services\\Loja\\Configuracoes' => __DIR__ . '/../..' . '/app/Services/Loja/Configuracoes.php',
         'App\\Services\\Loja\\Estoque' => __DIR__ . '/../..' . '/app/Services/Loja/Estoque.php',
         'App\\Services\\Loja\\Fornecedores' => __DIR__ . '/../..' . '/app/Services/Loja/Fornecedores.php',

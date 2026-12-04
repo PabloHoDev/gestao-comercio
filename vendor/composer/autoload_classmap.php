@@ -7,6 +7,7 @@ $baseDir = dirname($vendorDir);
 
 return array(
     'AllowDynamicProperties' => $vendorDir . '/symfony/polyfill-php82/Resources/stubs/AllowDynamicProperties.php',
+    'App\\Console\\Commands\\Conferir' => $baseDir . '/app/Console/Commands/Conferir.php',
     'App\\Console\\Commands\\CriarUsuario' => $baseDir . '/app/Console/Commands/CriarUsuario.php',
     'App\\Console\\Commands\\NovaSenhaTemporaria' => $baseDir . '/app/Console/Commands/NovaSenhaTemporaria.php',
     'App\\Http\\Controllers\\Auth\\GoogleController' => $baseDir . '/app/Http/Controllers/Auth/GoogleController.php',
@@ -50,6 +51,7 @@ return array(
     'App\\Services\\Loja\\Busca' => $baseDir . '/app/Services/Loja/Busca.php',
     'App\\Services\\Loja\\Caixa' => $baseDir . '/app/Services/Loja/Caixa.php',
     'App\\Services\\Loja\\Clientes' => $baseDir . '/app/Services/Loja/Clientes.php',
+    'App\\Services\\Loja\\Conferencia' => $baseDir . '/app/Services/Loja/Conferencia.php',
     'App\\Services\\Loja\\Configuracoes' => $baseDir . '/app/Services/Loja/Configuracoes.php',
     'App\\Services\\Loja\\Estoque' => $baseDir . '/app/Services/Loja/Estoque.php',
     'App\\Services\\Loja\\Fornecedores' => $baseDir . '/app/Services/Loja/Fornecedores.php',
