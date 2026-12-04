@@ -25,7 +25,7 @@ Cada etapa é uma branch `etapa/…`, com PR, CI verde e merge feito pelo dono d
 | G2 | Dados de demonstração: seeders (clientes, peças, 6 meses de vendas, crediário com atraso, caixa, metas, campanha) e `demo:recriar` | 🔄 em andamento |
 | G3 | Modo demonstração: "Entrar na demonstração", faixa de dados fictícios, limites, cron noturno | ⏳ |
 | G4 | Qualidade: testes de ponta a ponta (nova venda, dar baixa), acessibilidade, 360 px, prints | ⏳ |
-| G5 | Documentação (README com prints, regras de negócio, modelo de dados, ADRs, deploy) e nova varredura antes da v1.0.0 | ⏳ |
+| G5 | Documentação (README com prints, regras de negócio, modelo de dados, ADRs, deploy) e nova varredura antes da v1.0.0. Os ADRs 0001 a 0007 já estão em [`docs/adr/`](adr/README.md) | ⏳ |
 | G6 | Demonstração no ar (subdomínio, banco, cron) ⚠️ ação em produção | ⏳ |
 | G7 | Integração com a [`vitrine-loja`](https://github.com/PabloHoDev/vitrine-loja): catálogo público em JSON (sem custo nem margem) lido no build da vitrine | ⏳ |
 

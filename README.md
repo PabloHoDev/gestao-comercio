@@ -38,7 +38,7 @@ recebimentos pelo celular, no balcão.
 
 O app tinha três requisitos: rodar numa hospedagem compartilhada barata, **não perder dinheiro de ninguém por
 erro de cálculo** e **não perder histórico**. Esses requisitos explicam as decisões abaixo.
-Cada uma vai ganhar um ADR em `docs/adr/` (etapa G5).
+Cada uma tem o seu registro de decisão (ADR) em [`docs/adr/`](docs/adr/README.md), com o contexto e o que ela custa.
 
 - **Nada é apagado.** Um trigger no banco bloqueia `DELETE` nas tabelas de negócio. "Apagar" uma venda ou um
   recebimento gera um estorno com motivo, e a auditoria é gravada pelo próprio banco, sem depender do código PHP.
